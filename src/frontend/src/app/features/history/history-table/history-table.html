@@ -1,0 +1,36 @@
+<div class="table-wrap">
+  <table class="htable">
+    <thead>
+      <tr>
+        <th class="htable__img-col">Preview</th>
+        <th>Prompt</th>
+        <th>Provider</th>
+        <th>Model</th>
+        <th class="num">Time</th>
+        <th class="num">Est. cost</th>
+        <th>Created</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of rows(); track row.id) {
+        <tr>
+          <td class="htable__img-col">
+            <div class="thumb">
+              @if (row.thumb) {
+                <img [src]="row.thumb" [alt]="row.prompt" loading="lazy" />
+              }
+            </div>
+          </td>
+          <td class="htable__prompt" [title]="row.prompt">{{ row.prompt }}</td>
+          <td>
+            <app-badge [color]="row.accent" [dot]="true">{{ row.provider }}</app-badge>
+          </td>
+          <td><code class="mono">{{ row.model }}</code></td>
+          <td class="num">{{ row.timeLabel }}</td>
+          <td class="num">{{ row.costLabel }}</td>
+          <td class="muted">{{ row.createdAt | date: 'MMM d, y · HH:mm' }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

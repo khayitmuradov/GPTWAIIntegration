@@ -1,0 +1,41 @@
+<article class="result">
+  <div class="result__preview">
+    @if (!imageLoaded()) {
+      <div class="result__skeleton"></div>
+    }
+    <img
+      [src]="imageUrl()"
+      [alt]="result().prompt"
+      (load)="onImageLoad()"
+      [class.loaded]="imageLoaded()"
+    />
+    <span class="result__provider-chip" [style.--chip]="accent()">
+      <app-icon name="cube" [size]="13" />
+      {{ result().provider }}
+    </span>
+  </div>
+
+  <div class="result__meta">
+    <div class="result__row">
+      <span class="result__label">Provider</span>
+      <app-badge [color]="accent()" [dot]="true">{{ result().provider }}</app-badge>
+    </div>
+    <div class="result__row">
+      <span class="result__label">Model</span>
+      <code class="result__mono">{{ result().model }}</code>
+    </div>
+    <div class="result__prompt">
+      <span class="result__label">Prompt</span>
+      <p>{{ result().prompt }}</p>
+    </div>
+
+    <div class="result__actions">
+      <app-button variant="primary" [loading]="downloading()" (click)="download()">
+        <app-icon name="download" [size]="16" /> Download
+      </app-button>
+      <app-button variant="secondary" (click)="copyUrl()">
+        <app-icon name="copy" [size]="16" /> Copy URL
+      </app-button>
+    </div>
+  </div>
+</article>

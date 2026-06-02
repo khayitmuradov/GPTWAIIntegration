@@ -1,0 +1,41 @@
+@use 'variables' as *;
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: $space-8 $space-5;
+}
+
+.empty__icon {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: $radius-lg;
+  background: var(--accent-soft);
+  color: var(--accent);
+  margin-bottom: $space-4;
+}
+
+.empty__title {
+  font-size: 1.05rem;
+}
+
+.empty__msg {
+  margin-top: $space-2;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  max-width: 42ch;
+}
+
+.empty__actions {
+  margin-top: $space-5;
+  display: flex;
+  gap: $space-3;
+
+  &:empty {
+    display: none;
+  }
+}

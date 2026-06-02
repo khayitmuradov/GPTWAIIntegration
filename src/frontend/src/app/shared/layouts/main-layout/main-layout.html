@@ -1,0 +1,55 @@
+<div class="shell" [class.shell--drawer-open]="drawerOpen()">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <a class="brand" routerLink="/" (click)="closeDrawer()" aria-label="Home">
+      <img class="brand__logo" src="logo.png" alt="PLUS+ — Powered by Great Place To Work" />
+    </a>
+
+    <nav class="nav">
+      @for (item of navItems; track item.path) {
+        <a
+          class="nav__item"
+          [routerLink]="item.path"
+          routerLinkActive="nav__item--active"
+          (click)="closeDrawer()"
+        >
+          <app-icon [name]="item.icon" [size]="19" />
+          <span>{{ item.label }}</span>
+        </a>
+      }
+    </nav>
+  </aside>
+
+  <!-- Mobile overlay -->
+  <div class="overlay" (click)="closeDrawer()"></div>
+
+  <!-- Main column -->
+  <div class="main">
+    <header class="navbar">
+      <button class="icon-btn navbar__menu" (click)="toggleDrawer()" aria-label="Toggle menu">
+        <app-icon name="menu" [size]="20" />
+      </button>
+
+      <div class="navbar__title-wrap">
+        <span class="navbar__title">AI Creative Workspace</span>
+      </div>
+
+      <div class="navbar__actions">
+        <button
+          class="icon-btn"
+          (click)="toggleTheme()"
+          [attr.aria-label]="theme() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
+        >
+          <app-icon [name]="themeIcon()" [size]="19" />
+        </button>
+        <div class="avatar" title="Account">
+          <span>GP</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="content">
+      <router-outlet />
+    </main>
+  </div>
+</div>

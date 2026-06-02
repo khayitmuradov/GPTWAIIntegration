@@ -1,0 +1,56 @@
+import { environment } from '../../../environments/environment';
+import { ImageProvider, ProviderWireId } from '../models/image.models';
+
+/** Absolute backend endpoints, derived from the configured base URL. */
+export const ENDPOINTS = {
+  imageGenerate: `${environment.apiBaseUrl}/api/images/generate`,
+  imageCompare: `${environment.apiBaseUrl}/api/images/compare`,
+  imageHistory: `${environment.apiBaseUrl}/api/images/history`,
+  textGenerate: `${environment.apiBaseUrl}/api/text/generate`,
+} as const;
+
+/**
+ * Central provider registry. Single source of truth for how providers are
+ * labeled in the UI and serialized onto the wire.
+ *
+ * The backend `ImageProvider` enum is { OpenAI = 1, NanoBanana = 2 } and does
+ * not register a JsonStringEnumConverter, so whether it accepts the string
+ * name or the numeric value is the one runtime-uncertain contract point.
+ *
+ * `SEND_PROVIDER_AS_STRING` flips the wire format in ONE place:
+ *   true  -> sends "OpenAI" / "NanoBanana" (matches the documented contract)
+ *   false -> sends 1 / 2 (numeric enum values)
+ */
+const SEND_PROVIDER_AS_STRING = true;
+
+interface ProviderMeta {
+  id: ImageProvider;
+  label: string;
+  model: string;
+  wireId: ProviderWireId;
+  accent: string;
+}
+
+export const PROVIDER_CONFIG: Record<ImageProvider, ProviderMeta> = {
+  OpenAI: {
+    id: 'OpenAI',
+    label: 'OpenAI',
+    model: 'gpt-image-2',
+    wireId: 1,
+    accent: '#10a37f',
+  },
+  NanoBanana: {
+    id: 'NanoBanana',
+    label: 'NanoBanana',
+    model: 'nanobanana-v1',
+    wireId: 2,
+    accent: '#f5a524',
+  },
+};
+
+export const PROVIDER_LIST: ProviderMeta[] = Object.values(PROVIDER_CONFIG);
+
+/** Resolve the value to place in the request body's `provider` field. */
+export function toProviderWire(provider: ImageProvider): ImageProvider | ProviderWireId {
+  return SEND_PROVIDER_AS_STRING ? provider : PROVIDER_CONFIG[provider].wireId;
+}

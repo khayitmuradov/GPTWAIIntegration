@@ -1,0 +1,123 @@
+@use 'variables' as *;
+@use 'mixins' as *;
+
+:host {
+  display: block;
+}
+
+.cmp {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: $radius-xl;
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+  transition: box-shadow $dur $ease, transform $dur $ease;
+
+  // Accent rail at the top of each card.
+  border-top: 3px solid var(--accent);
+
+  &:hover {
+    box-shadow: var(--shadow-lg);
+    transform: translateY(-2px);
+  }
+}
+
+.cmp__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $space-3;
+  padding: $space-4 $space-5;
+  border-bottom: 1px solid var(--border);
+}
+
+.cmp__id {
+  display: flex;
+  align-items: center;
+  gap: $space-3;
+  min-width: 0;
+}
+
+.cmp__tag {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: $radius-sm;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+  font-weight: 800;
+  font-size: 0.85rem;
+  flex-shrink: 0;
+}
+
+.cmp__titles {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cmp__provider {
+  font-weight: 700;
+  font-size: 0.98rem;
+  letter-spacing: -0.01em;
+}
+
+.cmp__model {
+  font-family: $font-mono;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.cmp__preview {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  background: var(--bg-surface-2);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    transition: opacity $dur-slow $ease;
+
+    &.loaded {
+      opacity: 1;
+    }
+  }
+}
+
+.cmp__skeleton {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    var(--bg-surface-2) 30%,
+    var(--bg-hover) 50%,
+    var(--bg-surface-2) 70%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite;
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.cmp__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $space-4;
+  padding: $space-4 $space-5;
+}
+
+.cmp__prompt {
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  @include clamp-lines(2);
+}

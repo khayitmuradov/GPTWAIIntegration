@@ -1,0 +1,40 @@
+@use 'variables' as *;
+
+:host {
+  display: inline-flex;
+  align-items: center;
+  gap: $space-2;
+  padding: 3px $space-3;
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  border-radius: $radius-pill;
+  border: 1px solid transparent;
+  white-space: nowrap;
+  background: var(--bg-active);
+  color: var(--text-secondary);
+}
+
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+:host([data-tone='brand']) {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+:host([data-tone='success']) {
+  background: var(--success-soft);
+  color: var(--success);
+}
+:host([data-tone='warning']) {
+  background: color-mix(in srgb, var(--warning) 16%, transparent);
+  color: var(--warning);
+}
+:host([data-tone='danger']) {
+  background: var(--danger-soft);
+  color: var(--danger);
+}

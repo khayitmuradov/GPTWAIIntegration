@@ -1,0 +1,111 @@
+@use 'variables' as *;
+@use 'mixins' as *;
+
+:host {
+  display: inline-flex;
+}
+
+.btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: $space-2;
+  font-weight: 600;
+  font-size: 0.9rem;
+  border: 1px solid transparent;
+  border-radius: $radius-md;
+  transition: transform $dur-fast $ease, background $dur $ease, box-shadow $dur $ease,
+    border-color $dur $ease, opacity $dur $ease;
+  white-space: nowrap;
+  user-select: none;
+
+  &.full {
+    width: 100%;
+  }
+
+  &:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  // Sizes
+  &[data-size='sm'] {
+    padding: $space-2 $space-3;
+    font-size: 0.82rem;
+  }
+  &[data-size='md'] {
+    padding: $space-3 $space-5;
+  }
+  &[data-size='lg'] {
+    padding: $space-4 $space-6;
+    font-size: 0.98rem;
+    border-radius: $radius-lg;
+  }
+
+  // Variants
+  &[data-variant='primary'] {
+    color: #fff;
+    background: var(--grad-brand);
+    box-shadow: 0 6px 18px rgba(109, 94, 252, 0.35);
+
+    &:hover:not(:disabled) {
+      box-shadow: 0 10px 26px rgba(109, 94, 252, 0.45);
+    }
+  }
+
+  &[data-variant='secondary'] {
+    color: var(--text-primary);
+    background: var(--bg-surface);
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-sm);
+
+    &:hover:not(:disabled) {
+      background: var(--bg-hover);
+    }
+  }
+
+  &[data-variant='ghost'] {
+    color: var(--text-secondary);
+    background: transparent;
+
+    &:hover:not(:disabled) {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
+  }
+
+  &[data-variant='danger'] {
+    color: #fff;
+    background: var(--danger);
+
+    &:hover:not(:disabled) {
+      filter: brightness(1.05);
+    }
+  }
+}
+
+.btn__content {
+  display: inline-flex;
+  align-items: center;
+  gap: $space-2;
+
+  &.hidden {
+    visibility: hidden;
+  }
+}
+
+.btn__spinner {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}

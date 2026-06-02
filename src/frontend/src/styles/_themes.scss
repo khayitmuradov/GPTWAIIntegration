@@ -1,0 +1,88 @@
+// ============================================================
+//  Theme tokens as CSS custom properties.
+//  Light is the default (:root); dark applies via [data-theme="dark"].
+// ============================================================
+
+:root {
+  // Surfaces
+  --bg-app: #f6f7fb;
+  --bg-surface: #ffffff;
+  --bg-surface-2: #fbfbfd;
+  --bg-elevated: #ffffff;
+  --bg-input: #ffffff;
+  --bg-hover: #f1f2f7;
+  --bg-active: #e9ebf3;
+
+  // Text
+  --text-primary: #0f1222;
+  --text-secondary: #545978;
+  --text-muted: #8a8fa8;
+  --text-inverse: #ffffff;
+
+  // Borders
+  --border: #e6e8f0;
+  --border-strong: #d4d7e3;
+
+  // Brand / accent
+  --accent: #6d5efc;
+  --accent-hover: #5b4cf0;
+  --accent-soft: rgba(109, 94, 252, 0.12);
+  --accent-2: #c44eff;
+
+  // Status
+  --success: #18b368;
+  --success-soft: rgba(24, 179, 104, 0.12);
+  --danger: #e5484d;
+  --danger-soft: rgba(229, 72, 77, 0.12);
+  --warning: #f5a524;
+  --info: #3a8bfd;
+
+  // Gradients & shadows
+  --grad-brand: linear-gradient(135deg, #6d5efc 0%, #a248ff 50%, #c44eff 100%);
+  --grad-surface: linear-gradient(180deg, #ffffff 0%, #fbfbfd 100%);
+  --shadow-sm: 0 1px 2px rgba(16, 18, 34, 0.04), 0 1px 3px rgba(16, 18, 34, 0.06);
+  --shadow-md: 0 4px 12px rgba(16, 18, 34, 0.06), 0 2px 4px rgba(16, 18, 34, 0.04);
+  --shadow-lg: 0 18px 40px rgba(16, 18, 34, 0.10), 0 6px 14px rgba(16, 18, 34, 0.06);
+  --ring: 0 0 0 3px var(--accent-soft);
+
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --bg-app: #0a0b12;
+  --bg-surface: #14151f;
+  --bg-surface-2: #181a26;
+  --bg-elevated: #1b1d2b;
+  --bg-input: #1a1c28;
+  --bg-hover: #20222f;
+  --bg-active: #272a39;
+
+  --text-primary: #f3f4fb;
+  --text-secondary: #a9adc7;
+  --text-muted: #6c7090;
+  --text-inverse: #0f1222;
+
+  --border: #262838;
+  --border-strong: #343748;
+
+  --accent: #8478ff;
+  --accent-hover: #9387ff;
+  --accent-soft: rgba(132, 120, 255, 0.16);
+  --accent-2: #cf6bff;
+
+  --success: #2ecf83;
+  --success-soft: rgba(46, 207, 131, 0.16);
+  --danger: #ff6166;
+  --danger-soft: rgba(255, 97, 102, 0.16);
+  --warning: #ffb648;
+  --info: #5ba2ff;
+
+  --grad-brand: linear-gradient(135deg, #6d5efc 0%, #a248ff 50%, #cf6bff 100%);
+  --grad-surface: linear-gradient(180deg, #181a26 0%, #14151f 100%);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 6px 16px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 24px 50px rgba(0, 0, 0, 0.55), 0 8px 18px rgba(0, 0, 0, 0.4);
+  --ring: 0 0 0 3px var(--accent-soft);
+
+  color-scheme: dark;
+}

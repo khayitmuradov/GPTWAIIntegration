@@ -1,0 +1,383 @@
+@use 'variables' as *;
+@use 'mixins' as *;
+
+.workspace {
+  max-width: 980px;
+}
+
+// ---------------- Hero ----------------
+.ws-hero {
+  text-align: center;
+  margin: $space-5 0 $space-6;
+}
+
+.ws-hero__title {
+  font-size: clamp(1.6rem, 3vw, 2.2rem);
+  letter-spacing: -0.03em;
+}
+
+.ws-hero__sub {
+  margin-top: $space-2;
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+}
+
+// ---------------- Composer ----------------
+.composer {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: $radius-xl;
+  box-shadow: var(--shadow-lg);
+  padding: $space-4 $space-4 $space-3;
+  transition: border-color $dur $ease, box-shadow $dur $ease;
+
+  &:focus-within {
+    border-color: var(--accent);
+    box-shadow: var(--shadow-lg), var(--ring);
+  }
+}
+
+.composer__top {
+  display: flex;
+  align-items: flex-start;
+  gap: $space-3;
+  padding: $space-2 $space-2 0;
+}
+
+.composer__lead {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: $radius-md;
+  background: var(--accent-soft);
+  color: var(--accent);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.composer__input {
+  flex: 1;
+  border: none;
+  background: transparent;
+  resize: none;
+  // Fixed height — mode switches never resize the prompt.
+  height: 48px;
+  min-height: 48px;
+  max-height: 48px;
+  padding: $space-2 0;
+  font-size: 1.05rem;
+  line-height: 1.6;
+  color: var(--text-primary);
+  font-family: inherit;
+  outline: none;
+  overflow-y: auto;
+  @include thin-scrollbar;
+
+  &::placeholder {
+    color: var(--text-muted);
+  }
+}
+
+// Vertical reveal: controls appear the first time the prompt is focused.
+.composer__reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows $dur-slow $ease-out, opacity $dur $ease;
+  opacity: 0;
+
+  &.open {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+}
+
+.composer__reveal-inner {
+  overflow: hidden;
+  min-height: 0;
+  padding-top: $space-3;
+}
+
+.composer__bar {
+  display: flex;
+  align-items: center;
+  gap: $space-4;
+  flex-wrap: nowrap;
+}
+
+// Right cluster: inline options + generate button
+.bar-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: $space-3;
+  min-width: 0;
+}
+
+// Mode selector
+.modes {
+  display: inline-flex;
+  gap: $space-1;
+  padding: $space-1;
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border);
+  border-radius: $radius-md;
+  flex-shrink: 0;
+}
+
+.mode {
+  display: inline-flex;
+  align-items: center;
+  gap: $space-2;
+  padding: $space-2 $space-4;
+  border: none;
+  background: transparent;
+  border-radius: $radius-sm;
+  color: var(--text-secondary);
+  font-weight: 600;
+  font-size: 0.88rem;
+  transition: background $dur $ease, color $dur $ease, box-shadow $dur $ease;
+
+  &:hover {
+    color: var(--text-primary);
+  }
+
+  &.active {
+    background: var(--bg-surface);
+    color: var(--accent);
+    box-shadow: var(--shadow-sm);
+  }
+}
+
+// Inline options group — pops open horizontally beside Generate.
+.opt-reveal {
+  display: grid;
+  grid-template-columns: 0fr;
+  transition: grid-template-columns $dur-slow $ease-out, opacity $dur $ease;
+  opacity: 0;
+
+  &.open {
+    grid-template-columns: 1fr;
+    opacity: 1;
+  }
+}
+
+.opt-reveal__inner {
+  overflow: hidden;
+  min-width: 0;
+}
+
+.options {
+  display: flex;
+  align-items: center;
+  gap: $space-2;
+  padding-right: $space-3;
+}
+
+// Horizontal collapse for the AI Model select (shown for Image only)
+.opt-collapse {
+  display: grid;
+  grid-template-columns: 1fr;
+  transition: grid-template-columns $dur-slow $ease-out, opacity $dur $ease, margin-right $dur-slow $ease-out;
+  opacity: 1;
+
+  &--hidden {
+    grid-template-columns: 0fr;
+    opacity: 0;
+    margin-right: -#{$space-2};
+    pointer-events: none;
+  }
+}
+
+.opt-collapse__inner {
+  overflow: hidden;
+  min-width: 0;
+}
+
+.select--inline {
+  width: auto;
+  min-width: 0;
+  background-color: var(--bg-surface-2);
+  font-size: 0.85rem;
+  padding-top: $space-2;
+  padding-bottom: $space-2;
+}
+
+// ---------------- Results ----------------
+.results {
+  margin-top: $space-6;
+}
+
+.state {
+  @include card($space-8);
+  border-style: dashed;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: $space-3;
+  min-height: 320px;
+
+  &--error {
+    color: var(--danger);
+  }
+}
+
+.state__icon {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: $radius-lg;
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.state__title {
+  font-weight: 600;
+  font-size: 1rem;
+  color: var(--text-primary);
+}
+
+// Compare arena
+.arena {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: $space-5;
+  align-items: stretch;
+
+  @include down($bp-md) {
+    grid-template-columns: 1fr;
+    gap: $space-4;
+  }
+}
+
+.vs {
+  display: grid;
+  place-items: center;
+  position: relative;
+
+  span {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-md);
+    font-weight: 800;
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+  }
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    width: 1px;
+    margin: 0 auto;
+    background: var(--border);
+  }
+
+  @include down($bp-md) {
+    &::before {
+      width: 60%;
+      height: 1px;
+      top: 50%;
+      inset: auto 0;
+    }
+  }
+}
+
+// Text quote
+.quote {
+  position: relative;
+  margin: 0;
+  padding: $space-8 $space-7;
+  border-radius: $radius-xl;
+  background: var(--grad-surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(120% 80% at 0% 0%, var(--accent-soft) 0%, transparent 55%);
+    pointer-events: none;
+  }
+}
+
+.quote__mark {
+  font-size: 5rem;
+  line-height: 0.6;
+  color: var(--accent);
+  opacity: 0.5;
+  font-family: Georgia, serif;
+}
+
+.quote blockquote {
+  margin: $space-4 0 $space-6;
+  font-size: clamp(1.6rem, 3.4vw, 2.5rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.18;
+  color: var(--text-primary);
+  position: relative;
+  z-index: 1;
+}
+
+.quote figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $space-4;
+  position: relative;
+  z-index: 1;
+  flex-wrap: wrap;
+}
+
+.quote__src {
+  display: inline-flex;
+  align-items: center;
+  gap: $space-2;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+@include down($bp-md) {
+  .composer__bar {
+    flex-wrap: wrap;
+    align-items: stretch;
+  }
+  .bar-actions {
+    margin-left: 0;
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  .opt-reveal {
+    flex: 1;
+  }
+  .options {
+    flex-wrap: wrap;
+    padding-right: 0;
+  }
+  .select--inline {
+    flex: 1;
+    min-width: 130px;
+  }
+}
+
+@include down($bp-sm) {
+  .composer__bar {
+    flex-direction: column;
+  }
+  .modes {
+    width: 100%;
+    justify-content: space-between;
+  }
+}

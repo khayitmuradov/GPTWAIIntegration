@@ -1,0 +1,129 @@
+@use 'variables' as *;
+@use 'mixins' as *;
+
+:host {
+  display: block;
+}
+
+.result {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: $space-6;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: $radius-xl;
+  box-shadow: var(--shadow-md);
+  padding: $space-5;
+
+  @include down($bp-md) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.result__preview {
+  position: relative;
+  border-radius: $radius-lg;
+  overflow: hidden;
+  background: var(--bg-surface-2);
+  aspect-ratio: 3 / 2;
+  border: 1px solid var(--border);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    transition: opacity $dur-slow $ease;
+
+    &.loaded {
+      opacity: 1;
+    }
+  }
+}
+
+.result__skeleton {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    var(--bg-surface-2) 30%,
+    var(--bg-hover) 50%,
+    var(--bg-surface-2) 70%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite;
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.result__provider-chip {
+  position: absolute;
+  top: $space-3;
+  left: $space-3;
+  display: inline-flex;
+  align-items: center;
+  gap: $space-2;
+  padding: 5px $space-3;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #fff;
+  border-radius: $radius-pill;
+  background: color-mix(in srgb, var(--chip) 88%, black 0%);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(4px);
+}
+
+.result__meta {
+  display: flex;
+  flex-direction: column;
+  gap: $space-4;
+}
+
+.result__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $space-3;
+  padding-bottom: $space-3;
+  border-bottom: 1px dashed var(--border);
+}
+
+.result__label {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.result__mono {
+  font-family: $font-mono;
+  font-size: 0.82rem;
+  color: var(--text-primary);
+  background: var(--bg-active);
+  padding: 2px $space-2;
+  border-radius: $radius-sm;
+}
+
+.result__prompt {
+  display: flex;
+  flex-direction: column;
+  gap: $space-2;
+
+  p {
+    font-size: 0.9rem;
+    color: var(--text-secondary);
+    line-height: 1.6;
+  }
+}
+
+.result__actions {
+  margin-top: auto;
+  display: flex;
+  gap: $space-3;
+  flex-wrap: wrap;
+}

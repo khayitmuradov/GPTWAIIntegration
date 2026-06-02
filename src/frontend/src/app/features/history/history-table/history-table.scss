@@ -1,0 +1,96 @@
+@use 'variables' as *;
+@use 'mixins' as *;
+
+:host {
+  display: block;
+}
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: $radius-lg;
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
+  @include thin-scrollbar;
+}
+
+.htable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  min-width: 760px;
+
+  thead th {
+    text-align: left;
+    padding: $space-4 $space-4;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    font-weight: 700;
+    background: var(--bg-surface-2);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+  }
+
+  tbody td {
+    padding: $space-3 $space-4;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+
+  tbody tr {
+    transition: background $dur $ease;
+
+    &:hover {
+      background: var(--bg-hover);
+    }
+
+    &:last-child td {
+      border-bottom: none;
+    }
+  }
+
+  .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .muted {
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+}
+
+.htable__img-col {
+  width: 64px;
+}
+
+.thumb {
+  width: 48px;
+  height: 48px;
+  border-radius: $radius-sm;
+  overflow: hidden;
+  background: var(--bg-active);
+  border: 1px solid var(--border);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.htable__prompt {
+  max-width: 320px;
+  color: var(--text-primary);
+  @include clamp-lines(2);
+}
+
+.mono {
+  font-family: $font-mono;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}

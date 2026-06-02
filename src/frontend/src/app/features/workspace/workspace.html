@@ -1,0 +1,173 @@
+<div class="page workspace">
+  <header class="ws-hero">
+    <h1 class="ws-hero__title">What will you create today?</h1>
+    <p class="ws-hero__sub">
+      One workspace for on-brand workplace culture visuals, model comparisons and campaign copy.
+    </p>
+  </header>
+
+  <!-- Composer -->
+  <form class="composer" (ngSubmit)="generate()">
+    <div class="composer__top">
+      <span class="composer__lead"><app-icon name="sparkles" [size]="18" /></span>
+      <textarea
+        class="composer__input"
+        rows="1"
+        [placeholder]="placeholder()"
+        [ngModel]="prompt()"
+        (ngModelChange)="prompt.set($event)"
+        (focus)="activate()"
+        name="prompt"
+      ></textarea>
+    </div>
+
+    <!-- Controls reveal vertically the first time the prompt is focused -->
+    <div class="composer__reveal" [class.open]="active()">
+      <div class="composer__reveal-inner">
+        <div class="composer__bar">
+          <div class="modes" role="tablist" aria-label="Generation mode">
+            @for (m of modes; track m.id) {
+              <button
+                type="button"
+                class="mode"
+                role="tab"
+                [class.active]="mode() === m.id"
+                [attr.aria-selected]="mode() === m.id"
+                (click)="setMode(m.id)"
+              >
+                <app-icon [name]="m.icon" [size]="17" />
+                <span>{{ m.label }}</span>
+              </button>
+            }
+          </div>
+
+          <div class="bar-actions">
+        <!-- Inline, mode-aware options: pop up beside Generate when a mode is selected -->
+        <div class="opt-reveal" [class.open]="showOptions()">
+          <div class="opt-reveal__inner">
+            <div class="options">
+              <span class="opt-collapse" [class.opt-collapse--hidden]="!showModel()">
+                <span class="opt-collapse__inner">
+                  <select
+                    class="select select--inline"
+                    [ngModel]="provider()"
+                    (ngModelChange)="provider.set($event)"
+                    name="provider"
+                    [disabled]="!showModel()"
+                    aria-label="AI model"
+                  >
+                    @for (p of providers; track p.id) {
+                      <option [value]="p.id">{{ p.model }}</option>
+                    }
+                  </select>
+                </span>
+              </span>
+
+              <select
+                class="select select--inline"
+                [ngModel]="size()"
+                (ngModelChange)="size.set($event)"
+                name="size"
+                aria-label="Image size"
+              >
+                @for (opt of sizes; track opt.value) {
+                  <option [value]="opt.value">{{ opt.label }}</option>
+                }
+              </select>
+
+              <select
+                class="select select--inline"
+                [ngModel]="quality()"
+                (ngModelChange)="quality.set($event)"
+                name="quality"
+                aria-label="Quality"
+              >
+                @for (opt of qualities; track opt.value) {
+                  <option [value]="opt.value">{{ opt.label }}</option>
+                }
+              </select>
+            </div>
+          </div>
+        </div>
+
+            <app-button type="submit" size="md" [loading]="loading()" [disabled]="!hasInput()">
+              <app-icon name="sparkles" [size]="16" /> Generate
+            </app-button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </form>
+
+  <!-- Results -->
+  <section class="results">
+    @if (active()) {
+    @if (loading()) {
+      <div class="state">
+        <app-spinner [size]="32" />
+        <p class="state__title">
+          {{ mode() === 'compare' ? 'Generating across providers…' : mode() === 'text' ? 'Writing your copy…' : 'Generating your visual…' }}
+        </p>
+      </div>
+    } @else if (error()) {
+      <div class="state state--error">
+        <span class="state__icon"><app-icon name="alert" [size]="26" /></span>
+        <p class="state__title">{{ error() }}</p>
+        <app-button variant="secondary" (click)="generate()">Try again</app-button>
+      </div>
+    } @else {
+      @switch (mode()) {
+        @case ('image') {
+          @if (imageResult(); as res) {
+            <app-image-result-card [result]="res" />
+          } @else {
+            <app-empty-state
+              icon="image"
+              title="No image yet"
+              message="Describe a visual and hit Generate — your result will appear here with full metadata."
+            />
+          }
+        }
+        @case ('compare') {
+          @if (compareResults().length) {
+            <div class="arena">
+              @for (res of compareResults(); track res.imageId; let i = $index; let last = $last) {
+                <app-comparison-card [result]="res" [tag]="tagFor(i)" />
+                @if (!last) {
+                  <div class="vs"><span>VS</span></div>
+                }
+              }
+            </div>
+          } @else {
+            <app-empty-state
+              icon="compare"
+              title="Run your first benchmark"
+              message="Enter a prompt and run a comparison to see every provider's output side-by-side."
+            />
+          }
+        }
+        @case ('text') {
+          @if (textResult(); as text) {
+            <figure class="quote">
+              <span class="quote__mark">“</span>
+              <blockquote>{{ text }}</blockquote>
+              <figcaption>
+                <span class="quote__src"><app-icon name="sparkles" [size]="14" /> Generated copy</span>
+                <app-button variant="secondary" size="sm" (click)="copyText()">
+                  <app-icon name="copy" [size]="15" /> Copy
+                </app-button>
+              </figcaption>
+            </figure>
+          } @else {
+            <app-empty-state
+              icon="text"
+              title="No copy yet"
+              message="Enter a brief and generate a polished workplace slogan in large type."
+            />
+          }
+        }
+      }
+    }
+    }
+  </section>
+</div>

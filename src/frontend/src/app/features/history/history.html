@@ -1,0 +1,100 @@
+<div class="page history">
+  <header class="page-head history__head">
+    <div>
+      <h1 class="page-title"><app-icon name="history" [size]="26" /> History</h1>
+      <p class="page-subtitle">
+        Every generation, logged. Review prompts, providers, latency and estimated cost across runs.
+      </p>
+    </div>
+    <app-button variant="secondary" (click)="load()" [loading]="loading()">
+      <app-icon name="history" [size]="16" /> Refresh
+    </app-button>
+  </header>
+
+  <!-- Summary stats -->
+  <div class="stats">
+    <div class="stat">
+      <span class="stat__icon"><app-icon name="cube" [size]="18" /></span>
+      <div>
+        <p class="stat__value">{{ stats().count }}</p>
+        <p class="stat__label">Total generations</p>
+      </div>
+    </div>
+    <div class="stat">
+      <span class="stat__icon"><app-icon name="clock" [size]="18" /></span>
+      <div>
+        <p class="stat__value">{{ stats().avgTime }}</p>
+        <p class="stat__label">Avg. generation time</p>
+      </div>
+    </div>
+    <div class="stat">
+      <span class="stat__icon"><app-icon name="coin" [size]="18" /></span>
+      <div>
+        <p class="stat__value">{{ stats().totalCost }}</p>
+        <p class="stat__label">Estimated total cost</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filter / search toolbar -->
+  <div class="toolbar">
+    <div class="search">
+      <app-icon name="search" [size]="17" />
+      <input
+        class="search__input"
+        type="search"
+        placeholder="Search prompts…"
+        [ngModel]="search()"
+        (ngModelChange)="search.set($event)"
+      />
+    </div>
+    <div class="filters">
+      <button
+        class="filter-chip"
+        [class.active]="providerFilter() === 'all'"
+        (click)="providerFilter.set('all')"
+      >
+        All
+      </button>
+      @for (p of providers; track p.id) {
+        <button
+          class="filter-chip"
+          [class.active]="providerFilter() === p.id"
+          [style.--accent]="p.accent"
+          (click)="providerFilter.set(p.id)"
+        >
+          <span class="filter-chip__dot" [style.background]="p.accent"></span>
+          {{ p.label }}
+        </button>
+      }
+    </div>
+  </div>
+
+  <!-- Content states -->
+  @if (loading()) {
+    <div class="state">
+      <app-spinner [size]="30" />
+      <p>Loading history…</p>
+    </div>
+  } @else if (error()) {
+    <div class="state state--error">
+      <app-icon name="alert" [size]="26" />
+      <p>{{ error() }}</p>
+      <app-button variant="secondary" (click)="load()">Retry</app-button>
+    </div>
+  } @else if (isEmpty()) {
+    <app-empty-state
+      icon="history"
+      title="No generations yet"
+      message="Once you generate or compare images, every run will be logged here with full metrics."
+    />
+  } @else if (filtered().length === 0) {
+    <app-empty-state
+      icon="search"
+      title="No matches"
+      message="No generations match your current search or filter. Try clearing them."
+    />
+  } @else {
+    <app-history-table [records]="filtered()" />
+  }
+</div>

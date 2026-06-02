@@ -1,0 +1,28 @@
+<article class="cmp" [style.--accent]="accent()">
+  <header class="cmp__head">
+    <div class="cmp__id">
+      @if (tag()) {
+        <span class="cmp__tag">{{ tag() }}</span>
+      }
+      <div class="cmp__titles">
+        <span class="cmp__provider">{{ result().provider }}</span>
+        <code class="cmp__model">{{ result().model }}</code>
+      </div>
+    </div>
+    <app-badge [color]="accent()" [dot]="true">Result</app-badge>
+  </header>
+
+  <div class="cmp__preview">
+    @if (!imageLoaded()) {
+      <div class="cmp__skeleton"></div>
+    }
+    <img [src]="imageUrl()" [alt]="result().prompt" (load)="onImageLoad()" [class.loaded]="imageLoaded()" />
+  </div>
+
+  <div class="cmp__foot">
+    <p class="cmp__prompt" [title]="result().prompt">{{ result().prompt }}</p>
+    <app-button variant="secondary" size="sm" [loading]="downloading()" (click)="download()">
+      <app-icon name="download" [size]="15" /> Download
+    </app-button>
+  </div>
+</article>

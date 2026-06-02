@@ -1,0 +1,44 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Icon, IconName } from '../../ui/icon/icon';
+import { ThemeService } from '../../../core/services/theme.service';
+
+interface NavItem {
+  label: string;
+  icon: IconName;
+  path: string;
+}
+
+@Component({
+  selector: 'app-main-layout',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon],
+  templateUrl: './main-layout.html',
+  styleUrl: './main-layout.scss',
+})
+export class MainLayout {
+  private readonly themeService = inject(ThemeService);
+
+  protected readonly theme = this.themeService.theme;
+  protected readonly themeIcon = computed<IconName>(() => (this.theme() === 'dark' ? 'sun' : 'moon'));
+
+  /** Mobile drawer state. */
+  protected readonly drawerOpen = signal(false);
+
+  protected readonly navItems: NavItem[] = [
+    { label: 'Create Post', icon: 'sparkles', path: '/create-post' },
+    { label: 'History', icon: 'history', path: '/history' },
+  ];
+
+  protected toggleTheme(): void {
+    this.themeService.toggle();
+  }
+
+  protected toggleDrawer(): void {
+    this.drawerOpen.update((v) => !v);
+  }
+
+  protected closeDrawer(): void {
+    this.drawerOpen.set(false);
+  }
+}

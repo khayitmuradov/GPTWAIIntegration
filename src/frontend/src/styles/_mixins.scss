@@ -1,0 +1,55 @@
+@use 'variables' as *;
+
+// Responsive: min-width breakpoint helper
+@mixin up($bp) {
+  @media (min-width: $bp) {
+    @content;
+  }
+}
+
+// Responsive: max-width breakpoint helper
+@mixin down($bp) {
+  @media (max-width: ($bp - 1px)) {
+    @content;
+  }
+}
+
+// Standard elevated card surface
+@mixin card($pad: $space-5) {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: $radius-lg;
+  box-shadow: var(--shadow-sm);
+  padding: $pad;
+}
+
+// Accessible focus ring
+@mixin focus-ring {
+  outline: none;
+  box-shadow: var(--ring);
+  border-color: var(--accent);
+}
+
+// Truncate to a number of lines
+@mixin clamp-lines($lines: 2) {
+  display: -webkit-box;
+  -webkit-line-clamp: $lines;
+  line-clamp: $lines;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+// Thin custom scrollbar
+@mixin thin-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+
+  &::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  &::-webkit-scrollbar-thumb {
+    background: var(--border-strong);
+    border-radius: $radius-pill;
+  }
+}
