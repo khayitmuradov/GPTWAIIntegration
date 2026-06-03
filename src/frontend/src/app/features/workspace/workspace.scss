@@ -2,7 +2,7 @@
 @use 'mixins' as *;
 
 .workspace {
-  max-width: 980px;
+  max-width: 1040px;
 }
 
 // ---------------- Hero ----------------
@@ -37,34 +37,20 @@
   }
 }
 
-.composer__top {
+// Content type tabs — top-left, revealed on focus.
+.composer__tabs {
   display: flex;
-  align-items: flex-start;
-  gap: $space-3;
-  padding: $space-2 $space-2 0;
-}
-
-.composer__lead {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: $radius-md;
-  background: var(--accent-soft);
-  color: var(--accent);
-  flex-shrink: 0;
-  margin-top: 2px;
 }
 
 .composer__input {
-  flex: 1;
+  display: block;
   width: 100%;
   border: none;
   background: transparent;
   resize: none;
-  // Auto-grows via JS (autoGrow); caps at 50vh then scrolls for very long prompts.
-  min-height: 44px;
-  max-height: 50vh;
+  // Larger default workspace input; auto-grows via JS (autoGrow), caps at 55vh then scrolls.
+  min-height: 92px;
+  max-height: 55vh;
   padding: $space-2 0;
   font-size: 1.05rem;
   line-height: 1.6;
@@ -99,28 +85,36 @@
   padding-top: $space-3;
 }
 
-// Mode selector (row 1)
-.modes {
+// Top reveal (content-type tabs) sits above the prompt — gap goes below it.
+.composer__reveal-inner--top {
+  padding-top: 0;
+  padding-bottom: $space-3;
+}
+
+// Compact segmented control (content type / action / mode)
+.seg {
   display: inline-flex;
-  gap: $space-1;
-  padding: $space-1;
+  gap: 2px;
+  padding: 3px;
   background: var(--bg-surface-2);
   border: 1px solid var(--border);
   border-radius: $radius-md;
   flex-shrink: 0;
+  height: 38px;
 }
 
-.mode {
+.seg__btn {
   display: inline-flex;
   align-items: center;
-  gap: $space-2;
-  padding: $space-2 $space-4;
+  gap: 6px;
+  padding: 0 $space-3;
   border: none;
   background: transparent;
   border-radius: $radius-sm;
   color: var(--text-secondary);
   font-weight: 600;
-  font-size: 0.88rem;
+  font-size: 0.83rem;
+  white-space: nowrap;
   transition: background $dur $ease, color $dur $ease, box-shadow $dur $ease;
 
   &:hover {
@@ -134,26 +128,225 @@
   }
 }
 
-// Mode-aware controls (row 2) — single horizontal row, wraps only if needed.
-.controls {
+// Bottom toolbar: related controls on the left, Generate on the right.
+.toolbar {
   display: flex;
   align-items: center;
   gap: $space-3;
-  margin-top: $space-3;
+}
+
+.toolbar__left {
+  display: flex;
+  align-items: center;
+  gap: $space-2;
+  row-gap: $space-2;
   flex-wrap: wrap;
-}
-
-.controls__generate {
-  margin-left: auto;
-}
-
-.select--inline {
-  width: auto;
+  flex: 1;
   min-width: 0;
-  background-color: var(--bg-surface-2);
-  font-size: 0.85rem;
-  padding-top: $space-2;
-  padding-bottom: $space-2;
+}
+
+// Bottom-right submit button.
+.controls__generate {
+  flex-shrink: 0;
+}
+
+// Standalone toggle (Compare). Off = outline, on = accent.
+.toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 $space-3;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface-2);
+  color: var(--text-secondary);
+  border-radius: $radius-md;
+  font-weight: 600;
+  font-size: 0.83rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background $dur $ease, color $dur $ease, border-color $dur $ease;
+
+  &:hover {
+    color: var(--text-primary);
+    border-color: var(--accent);
+  }
+
+  &.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+}
+
+// Compact settings button — opens the model/size/quality popover.
+.settings__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  max-width: 240px;
+  padding: 0 $space-3;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface-2);
+  color: var(--text-secondary);
+  border-radius: $radius-md;
+  font-weight: 600;
+  font-size: 0.83rem;
+  flex-shrink: 1;
+  min-width: 0;
+  transition: background $dur $ease, color $dur $ease, border-color $dur $ease;
+
+  &:hover {
+    color: var(--text-primary);
+    border-color: var(--accent);
+  }
+
+  &.active {
+    border-color: var(--accent);
+    color: var(--text-primary);
+  }
+}
+
+.settings__summary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// Popover panel (rendered via CDK overlay at body level).
+.popover {
+  width: 300px;
+  max-height: 72vh;
+  overflow-y: auto;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: $radius-lg;
+  box-shadow: var(--shadow-lg);
+  padding: $space-4;
+  display: flex;
+  flex-direction: column;
+  gap: $space-4;
+  animation: pop-in $dur $ease-out both;
+  @include thin-scrollbar;
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.pop-section {
+  display: flex;
+  flex-direction: column;
+  gap: $space-2;
+}
+
+.pop-label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $space-2;
+}
+
+.pill {
+  padding: 6px $space-3;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface-2);
+  color: var(--text-secondary);
+  border-radius: $radius-pill;
+  font-size: 0.8rem;
+  font-weight: 600;
+  transition: background $dur $ease, color $dur $ease, border-color $dur $ease;
+
+  &:hover {
+    color: var(--text-primary);
+    border-color: var(--accent);
+  }
+
+  &.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+}
+
+// Size tiles — aspect-ratio glyph + platform name + target dimensions.
+.size-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: $space-2;
+  max-height: 240px;
+  overflow-y: auto;
+  padding-right: 2px;
+  @include thin-scrollbar;
+}
+
+.size-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  padding: $space-3 $space-2;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface-2);
+  border-radius: $radius-md;
+  color: var(--text-secondary);
+  transition: background $dur $ease, color $dur $ease, border-color $dur $ease;
+
+  &:hover {
+    color: var(--text-primary);
+    border-color: var(--accent);
+  }
+
+  &.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+}
+
+// Fixed-height area so labels line up regardless of glyph aspect.
+.ratio-box {
+  display: grid;
+  place-items: center;
+  height: 26px;
+}
+
+// Glyph is a frame whose proportions match the true aspect ratio; follows text color.
+.ratio-glyph {
+  display: block;
+  border: 2px solid currentColor;
+  border-radius: 3px;
+  opacity: 0.9;
+}
+
+.size-tile__label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-align: center;
+  line-height: 1.15;
+}
+
+.size-tile__dim {
+  font-size: 0.62rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: 0.01em;
 }
 
 // Generic control button (used for Upload)
@@ -162,7 +355,7 @@
   align-items: center;
   gap: $space-2;
   padding: $space-2 $space-4;
-  height: 40px;
+  height: 38px;
   border: 1px solid var(--border-strong);
   background: var(--bg-surface-2);
   color: var(--text-primary);
@@ -186,7 +379,7 @@
   align-items: center;
   gap: $space-2;
   padding: $space-1 $space-2 $space-1 $space-1;
-  height: 40px;
+  height: 38px;
   border: 1px solid var(--border-strong);
   border-radius: $radius-md;
   background: var(--bg-surface-2);
@@ -225,62 +418,6 @@
     background: var(--bg-hover);
     color: var(--text-primary);
   }
-}
-
-// Compare-both toggle (Edit mode)
-.toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: $space-2;
-  cursor: pointer;
-  user-select: none;
-
-  input {
-    position: absolute;
-    opacity: 0;
-    pointer-events: none;
-  }
-}
-
-.toggle__track {
-  position: relative;
-  width: 38px;
-  height: 22px;
-  border-radius: $radius-pill;
-  background: var(--bg-active);
-  border: 1px solid var(--border-strong);
-  transition: background $dur $ease, border-color $dur $ease;
-}
-
-.toggle__thumb {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: var(--bg-surface);
-  box-shadow: var(--shadow-sm);
-  transition: transform $dur $ease;
-}
-
-.toggle input:checked + .toggle__track {
-  background: var(--accent);
-  border-color: var(--accent);
-
-  .toggle__thumb {
-    transform: translateX(16px);
-  }
-}
-
-.toggle input:focus-visible + .toggle__track {
-  box-shadow: var(--ring);
-}
-
-.toggle__label {
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--text-secondary);
 }
 
 // ---------------- Results ----------------
@@ -456,19 +593,10 @@
   }
 }
 
-@include down($bp-md) {
-  .controls {
-    align-items: stretch;
-  }
-  .controls__generate {
-    margin-left: 0;
-  }
-  .select--inline {
+@include down($bp-sm) {
+  // On phones the settings summary can take the remaining width; toolbar wraps cleanly.
+  .settings__btn {
     flex: 1;
-    min-width: 130px;
-  }
-  .modes {
-    width: 100%;
-    justify-content: space-between;
+    max-width: none;
   }
 }

@@ -2,143 +2,209 @@
   <header class="ws-hero">
     <h1 class="ws-hero__title">What will you create today?</h1>
     <p class="ws-hero__sub">
-      Generate workplace culture visuals, benchmark models, write campaign copy, or edit an existing
-      image with AI — all in one workspace.
+      Generate images, video and campaign copy — with Edit and Compare built in. One creative
+      workspace.
     </p>
   </header>
 
   <!-- Composer -->
   <form #composer class="composer" (ngSubmit)="generate()" (focusout)="onComposerFocusOut($event)">
-    <div class="composer__top">
-      <span class="composer__lead"><app-icon name="sparkles" [size]="18" /></span>
-      <textarea
-        #promptInput
-        class="composer__input"
-        rows="1"
-        maxlength="4000"
-        [placeholder]="placeholder()"
-        [ngModel]="prompt()"
-        (ngModelChange)="prompt.set($event)"
-        (input)="autoGrow(promptInput)"
-        (focus)="activate()"
-        name="prompt"
-      ></textarea>
+    <!-- Content type tabs (top-left) — revealed on focus -->
+    <div class="composer__reveal composer__reveal--top" [class.open]="active()">
+      <div class="composer__reveal-inner composer__reveal-inner--top">
+        <div class="composer__tabs">
+          <div class="seg" role="tablist" aria-label="Content type">
+            @for (t of contentTypes; track t.id) {
+              <button
+                type="button"
+                class="seg__btn"
+                role="tab"
+                [class.active]="contentType() === t.id"
+                [attr.aria-selected]="contentType() === t.id"
+                (mousedown)="$event.preventDefault()"
+                (click)="setContentType(t.id)"
+              >
+                <app-icon [name]="t.icon!" [size]="16" />
+                <span>{{ t.label }}</span>
+              </button>
+            }
+          </div>
+        </div>
+      </div>
     </div>
 
-    <!-- Controls reveal the first time the prompt is focused -->
+    <textarea
+      #promptInput
+      class="composer__input"
+      rows="1"
+      maxlength="4000"
+      [placeholder]="placeholder()"
+      [ngModel]="prompt()"
+      (ngModelChange)="prompt.set($event)"
+      (input)="autoGrow(promptInput)"
+      (focus)="activate()"
+      name="prompt"
+    ></textarea>
+
+    <!-- Bottom toolbar reveals the first time the prompt is focused -->
     <div class="composer__reveal" [class.open]="active()">
       <div class="composer__reveal-inner">
-        <!-- Row 1: generation mode -->
-        <div class="modes" role="tablist" aria-label="Generation mode">
-          @for (m of modes; track m.id) {
-            <button
-              type="button"
-              class="mode"
-              role="tab"
-              [class.active]="mode() === m.id"
-              [attr.aria-selected]="mode() === m.id"
-              (click)="setMode(m.id)"
-            >
-              <app-icon [name]="m.icon" [size]="17" />
-              <span>{{ m.label }}</span>
-            </button>
-          }
-        </div>
+        <div class="toolbar" role="group" aria-label="Generation controls">
+          <!-- Bottom-left: related controls -->
+          <div class="toolbar__left">
+            @if (showEditToggle()) {
+              <button
+                type="button"
+                class="toggle-btn"
+                [class.active]="isEdit()"
+                [attr.aria-pressed]="isEdit()"
+                (click)="toggleEdit()"
+              >
+                <app-icon name="edit" [size]="15" /> Edit Image
+              </button>
+            }
 
-        <!-- Row 2: mode-aware controls -->
-        <div class="controls">
-          @if (isEdit()) {
-            <div class="upload">
-              <input
-                #fileInput
-                type="file"
-                [accept]="acceptAttr"
-                (change)="onFileSelected($event)"
-                hidden
-              />
-              @if (file(); as f) {
-                <div class="upload__chip">
-                  <img class="upload__thumb" [src]="previewUrl()" alt="" />
-                  <span class="upload__name" [title]="f.name">{{ f.name }}</span>
-                  <button
-                    type="button"
-                    class="upload__remove"
-                    (click)="clearFile()"
-                    aria-label="Remove image"
-                  >
-                    <app-icon name="close" [size]="14" />
+            @if (showModeSwitch()) {
+              <button
+                type="button"
+                class="toggle-btn"
+                [class.active]="isCompare()"
+                [attr.aria-pressed]="isCompare()"
+                (click)="toggleCompare()"
+              >
+                <app-icon name="compare" [size]="15" /> Compare
+              </button>
+            }
+
+            @if (showUpload()) {
+              <div class="upload">
+                <input
+                  #fileInput
+                  type="file"
+                  [accept]="acceptAttr"
+                  (change)="onFileSelected($event)"
+                  hidden
+                />
+                @if (file(); as f) {
+                  <div class="upload__chip">
+                    <img class="upload__thumb" [src]="previewUrl()" alt="" />
+                    <span class="upload__name" [title]="f.name">{{ f.name }}</span>
+                    <button type="button" class="upload__remove" (click)="clearFile()" aria-label="Remove image">
+                      <app-icon name="close" [size]="14" />
+                    </button>
+                  </div>
+                } @else {
+                  <button type="button" class="ctl-btn" (click)="fileInput.click()">
+                    <app-icon name="upload" [size]="16" /> Upload Image
                   </button>
+                }
+              </div>
+            }
+
+            @if (showSettings()) {
+              <button
+                #settingsBtn
+                type="button"
+                class="settings__btn"
+                cdkOverlayOrigin
+                #settingsOrigin="cdkOverlayOrigin"
+                [class.active]="settingsOpen()"
+                (mousedown)="$event.preventDefault()"
+                (click)="toggleSettings()"
+                aria-haspopup="dialog"
+                [attr.aria-expanded]="settingsOpen()"
+              >
+                <app-icon name="sliders" [size]="15" />
+                <span class="settings__summary">{{ settingsSummary() }}</span>
+              </button>
+
+              <ng-template
+                cdkConnectedOverlay
+                [cdkConnectedOverlayOrigin]="settingsOrigin"
+                [cdkConnectedOverlayOpen]="settingsOpen()"
+                [cdkConnectedOverlayPositions]="overlayPositions"
+                [cdkConnectedOverlayPush]="true"
+                cdkConnectedOverlayPanelClass="settings-popover"
+                (overlayOutsideClick)="onSettingsOutsideClick($event)"
+              >
+                <div class="popover">
+                  @if (showModelInPopover()) {
+                    <div class="pop-section">
+                      <p class="pop-label">Model</p>
+                      <div class="pills">
+                        @for (p of providers; track p.id) {
+                          <button
+                            type="button"
+                            class="pill"
+                            [class.active]="provider() === p.id"
+                            (mousedown)="$event.preventDefault()"
+                            (click)="provider.set(p.id)"
+                          >
+                            {{ p.model }}
+                          </button>
+                        }
+                      </div>
+                    </div>
+                  }
+
+                  <div class="pop-section">
+                    <p class="pop-label">Size</p>
+                    <div class="size-tiles">
+                      @for (opt of sizes; track opt.id) {
+                        <button
+                          type="button"
+                          class="size-tile"
+                          [class.active]="sizeId() === opt.id"
+                          (mousedown)="$event.preventDefault()"
+                          (click)="sizeId.set(opt.id)"
+                        >
+                          <span class="ratio-box">
+                            <span
+                              class="ratio-glyph"
+                              [style.width.px]="opt.glyphW"
+                              [style.height.px]="opt.glyphH"
+                            ></span>
+                          </span>
+                          <span class="size-tile__label">{{ opt.label }}</span>
+                          <span class="size-tile__dim">{{ opt.hint }}</span>
+                        </button>
+                      }
+                    </div>
+                  </div>
+
+                  <div class="pop-section">
+                    <p class="pop-label">Quality</p>
+                    <div class="pills">
+                      @for (opt of qualities; track opt.value) {
+                        <button
+                          type="button"
+                          class="pill"
+                          [class.active]="quality() === opt.value"
+                          (mousedown)="$event.preventDefault()"
+                          (click)="quality.set(opt.value)"
+                        >
+                          {{ opt.label }}
+                        </button>
+                      }
+                    </div>
+                  </div>
                 </div>
-              } @else {
-                <button type="button" class="ctl-btn" (click)="fileInput.click()">
-                  <app-icon name="upload" [size]="16" /> Upload Image
-                </button>
-              }
-            </div>
-          }
+              </ng-template>
+            }
+          </div>
 
-          @if (showProvider()) {
-            <select
-              class="select select--inline"
-              [ngModel]="provider()"
-              (ngModelChange)="provider.set($event)"
-              name="provider"
-              aria-label="AI model"
+          <!-- Bottom-right: generate -->
+          @if (showGenerate()) {
+            <app-button
+              class="controls__generate"
+              type="submit"
+              size="md"
+              [loading]="loading()"
+              [disabled]="!canGenerate()"
             >
-              @for (p of providers; track p.id) {
-                <option [value]="p.id">{{ p.model }}</option>
-              }
-            </select>
+              <app-icon name="sparkles" [size]="16" /> Generate
+            </app-button>
           }
-
-          @if (showSizeQuality()) {
-            <select
-              class="select select--inline"
-              [ngModel]="size()"
-              (ngModelChange)="size.set($event)"
-              name="size"
-              aria-label="Image size"
-            >
-              @for (opt of sizes; track opt.value) {
-                <option [value]="opt.value">{{ opt.label }}</option>
-              }
-            </select>
-
-            <select
-              class="select select--inline"
-              [ngModel]="quality()"
-              (ngModelChange)="quality.set($event)"
-              name="quality"
-              aria-label="Quality"
-            >
-              @for (opt of qualities; track opt.value) {
-                <option [value]="opt.value">{{ opt.label }}</option>
-              }
-            </select>
-          }
-
-          @if (isEdit()) {
-            <label class="toggle" title="Run both providers and compare">
-              <input
-                type="checkbox"
-                [ngModel]="compareEdit()"
-                (ngModelChange)="compareEdit.set($event)"
-                name="compareEdit"
-              />
-              <span class="toggle__track"><span class="toggle__thumb"></span></span>
-              <span class="toggle__label">Compare both</span>
-            </label>
-          }
-
-          <app-button
-            class="controls__generate"
-            type="submit"
-            size="md"
-            [loading]="loading()"
-            [disabled]="!canGenerate()"
-          >
-            <app-icon name="sparkles" [size]="16" /> {{ generateLabel() }}
-          </app-button>
         </div>
       </div>
     </div>
@@ -147,12 +213,19 @@
   <!-- Results -->
   <section class="results">
     @if (active()) {
-      @if (loading()) {
+      @if (resultMode() === 'video') {
+        <app-empty-state
+          icon="video"
+          title="Video generation coming soon"
+          message="Video Generate & Edit (with Single and Compare modes) are on the roadmap — the workflow is ready, the engine is not wired up yet."
+        />
+      } @else if (loading()) {
         <div class="state">
           <app-spinner [size]="32" />
           <p class="state__title">
-            @switch (mode()) {
+            @switch (resultMode()) {
               @case ('compare') { Generating across providers… }
+              @case ('edit-compare') { Editing across providers… }
               @case ('text') { Writing your copy… }
               @case ('edit') { Applying your edit… }
               @default { Generating your visual… }
@@ -166,7 +239,7 @@
           <app-button variant="secondary" (click)="generate()">Try again</app-button>
         </div>
       } @else {
-        @switch (mode()) {
+        @switch (resultMode()) {
           @case ('image') {
             @if (imageResult(); as res) {
               <app-image-result-card [result]="res" />
@@ -174,7 +247,7 @@
               <app-empty-state
                 icon="image"
                 title="No image yet"
-                message="Describe a visual and hit Generate — your result will appear here with full metadata."
+                message="Describe a visual and hit Generate — your result appears here with full metadata."
               />
             }
           }
@@ -217,9 +290,23 @@
             }
           }
           @case ('edit') {
-            @if (!compareEdit() && editResultCard(); as card) {
+            @if (editResultCard(); as card) {
               <app-image-result-card [result]="card" />
-            } @else if (compareEdit() && editCompareCards().length) {
+            } @else if (previewUrl(); as src) {
+              <figure class="edit-preview">
+                <img [src]="src" alt="Uploaded image" />
+                <figcaption>Ready to edit — describe your changes, then hit “Generate”.</figcaption>
+              </figure>
+            } @else {
+              <app-empty-state
+                icon="edit"
+                title="Upload an image to edit"
+                message="Choose a PNG, JPG, JPEG or WEBP (max 10 MB), then describe how to transform it."
+              />
+            }
+          }
+          @case ('edit-compare') {
+            @if (editCompareCards().length) {
               <div class="arena">
                 @for (res of editCompareCards(); track res.imageId; let i = $index; let last = $last) {
                   <app-comparison-card [result]="res" [tag]="tagFor(i)" />
@@ -231,7 +318,7 @@
             } @else if (previewUrl(); as src) {
               <figure class="edit-preview">
                 <img [src]="src" alt="Uploaded image" />
-                <figcaption>Ready to edit — describe your changes, then hit “{{ generateLabel() }}”.</figcaption>
+                <figcaption>Ready to compare edits across providers — describe your changes, then hit “Generate”.</figcaption>
               </figure>
             } @else {
               <app-empty-state
