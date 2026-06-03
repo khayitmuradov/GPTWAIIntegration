@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using GPTW.Plus.Api.Models;
 using GPTW.Plus.Api.Services;
+using Microsoft.AspNetCore.Mvc;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -147,6 +148,93 @@ app.MapPost("/api/images/compare", async (
     return Results.Ok(response);
 });
 
+app.MapPost("/api/images/edit", async (
+    IFormFile image,
+    [FromForm] string prompt,
+    [FromForm] string? provider,
+    [FromForm] string? size,
+    [FromForm] string? quality,
+    OpenAiImageService openAiService,
+    NanoBananaImageService nanoBananaService,
+    IWebHostEnvironment env,
+    CancellationToken ct) =>
+{
+    if (string.IsNullOrWhiteSpace(prompt))
+        return Results.BadRequest("Prompt is required.");
+
+    var (bytes, originalName, contentType, originalUrl, error) =
+        await ReadAndSaveUploadAsync(image, env, ct);
+    if (error is not null)
+        return error;
+
+    if (!Enum.TryParse<ImageProvider>(provider, ignoreCase: true, out var providerEnum))
+        providerEnum = ImageProvider.OpenAI;
+
+    IImageGenerationService service = providerEnum switch
+    {
+        ImageProvider.NanoBanana => nanoBananaService,
+        _ => openAiService
+    };
+
+    var editRequest = new EditImageRequest
+    {
+        ImageBytes = bytes,
+        OriginalFileName = originalName,
+        ContentType = contentType,
+        OriginalImageUrl = originalUrl,
+        Prompt = prompt,
+        Size = size,
+        Quality = quality
+    };
+
+    var result = await service.EditImageAsync(editRequest, ct);
+    return Results.Ok(result);
+}).DisableAntiforgery();
+
+app.MapPost("/api/images/edit/compare", async (
+    IFormFile image,
+    [FromForm] string prompt,
+    [FromForm] string? size,
+    [FromForm] string? quality,
+    OpenAiImageService openAiService,
+    NanoBananaImageService nanoBananaService,
+    IWebHostEnvironment env,
+    CancellationToken ct) =>
+{
+    if (string.IsNullOrWhiteSpace(prompt))
+        return Results.BadRequest("Prompt is required.");
+
+    var (bytes, originalName, contentType, originalUrl, error) =
+        await ReadAndSaveUploadAsync(image, env, ct);
+    if (error is not null)
+        return error;
+
+    EditImageRequest BuildRequest() => new()
+    {
+        ImageBytes = bytes,
+        OriginalFileName = originalName,
+        ContentType = contentType,
+        OriginalImageUrl = originalUrl,
+        Prompt = prompt,
+        Size = size,
+        Quality = quality
+    };
+
+    var openAiTask = openAiService.EditImageAsync(BuildRequest(), ct);
+    var nanoBananaTask = nanoBananaService.EditImageAsync(BuildRequest(), ct);
+
+    await Task.WhenAll(openAiTask, nanoBananaTask);
+
+    var response = new CompareEditResponse(
+        Results:
+        [
+            await openAiTask,
+            await nanoBananaTask
+        ]);
+
+    return Results.Ok(response);
+}).DisableAntiforgery();
+
 app.MapPost("/api/text/generate", async (
     GenerateTextRequest request,
     OpenAiTextService textService,
@@ -182,3 +270,36 @@ app.MapGet("/health", () => Results.Ok(new { status = "healthy" }))
 
 
 app.Run();
+
+
+// Validates and persists an uploaded image, returning its bytes + public URL.
+static async Task<(byte[] Bytes, string FileName, string ContentType, string Url, IResult? Error)>
+    ReadAndSaveUploadAsync(IFormFile? image, IWebHostEnvironment env, CancellationToken ct)
+{
+    if (image is null || image.Length == 0)
+        return (default!, default!, default!, default!, Results.BadRequest("An image file is required."));
+
+    const long maxBytes = 10 * 1024 * 1024;
+    if (image.Length > maxBytes)
+        return (default!, default!, default!, default!, Results.BadRequest("Image exceeds the 10 MB limit."));
+
+    var allowed = new[] { "image/png", "image/jpeg", "image/jpg", "image/webp" };
+    if (!allowed.Contains(image.ContentType, StringComparer.OrdinalIgnoreCase))
+        return (default!, default!, default!, default!,
+            Results.BadRequest("Unsupported file type. Use PNG, JPG, JPEG or WEBP."));
+
+    using var ms = new MemoryStream();
+    await image.CopyToAsync(ms, ct);
+    var bytes = ms.ToArray();
+
+    var ext = Path.GetExtension(image.FileName);
+    if (string.IsNullOrWhiteSpace(ext))
+        ext = ".png";
+
+    var savedName = $"{Guid.NewGuid():N}-original{ext}";
+    var folder = Path.Combine(env.WebRootPath ?? "wwwroot", "uploads");
+    Directory.CreateDirectory(folder);
+    await File.WriteAllBytesAsync(Path.Combine(folder, savedName), bytes, ct);
+
+    return (bytes, image.FileName, image.ContentType, $"/uploads/{savedName}", null);
+}

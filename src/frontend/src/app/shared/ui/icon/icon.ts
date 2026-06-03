@@ -20,7 +20,10 @@ export type IconName =
   | 'clock'
   | 'coin'
   | 'cube'
-  | 'inbox';
+  | 'inbox'
+  | 'edit'
+  | 'upload'
+  | 'trash';
 
 /**
  * Lightweight, dependency-free SVG icon set. Strokes use `currentColor` so
@@ -117,6 +120,17 @@ export type IconName =
         @case ('inbox') {
           <path d="M22 12h-6l-2 3h-4l-2-3H2" />
           <path d="M5.5 5h13l3.5 7v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z" />
+        }
+        @case ('edit') {
+          <path d="M12 20h9" />
+          <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
+        }
+        @case ('upload') {
+          <path d="M12 16V4m0 0 4 4m-4-4-4 4" />
+          <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+        }
+        @case ('trash') {
+          <path d="M3 6h18M8 6V4h8v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
         }
       }
     </svg>

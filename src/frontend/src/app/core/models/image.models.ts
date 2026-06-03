@@ -40,6 +40,24 @@ export interface CompareImagesResponse {
   results: GenerateImageResponse[];
 }
 
+/** Response from POST /api/images/edit (image-to-image editing). */
+export interface EditImageResponse {
+  imageId: string;
+  provider: string;
+  model: string;
+  prompt: string;
+  originalFileName: string;
+  originalImageUrl: string;
+  generatedFileName: string;
+  publicUrl: string;
+  generationTimeMs: number;
+}
+
+/** Response from POST /api/images/edit/compare. */
+export interface CompareEditResponse {
+  results: EditImageResponse[];
+}
+
 /** Option descriptor used by the size/quality dropdowns. */
 export interface SelectOption<T = string> {
   value: T;

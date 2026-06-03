@@ -5,6 +5,8 @@ import { ImageProvider, ProviderWireId } from '../models/image.models';
 export const ENDPOINTS = {
   imageGenerate: `${environment.apiBaseUrl}/api/images/generate`,
   imageCompare: `${environment.apiBaseUrl}/api/images/compare`,
+  imageEdit: `${environment.apiBaseUrl}/api/images/edit`,
+  imageEditCompare: `${environment.apiBaseUrl}/api/images/edit/compare`,
   imageHistory: `${environment.apiBaseUrl}/api/images/history`,
   textGenerate: `${environment.apiBaseUrl}/api/text/generate`,
 } as const;

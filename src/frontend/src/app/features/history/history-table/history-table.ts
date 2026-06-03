@@ -4,9 +4,12 @@ import { GenerationRecord } from '../../../core/models/history.models';
 import { resolveImageUrl } from '../../../core/services/media.util';
 import { PROVIDER_CONFIG } from '../../../core/api/api.config';
 import { Badge } from '../../../shared/ui/badge/badge';
+import { Icon } from '../../../shared/ui/icon/icon';
 
 interface HistoryRow extends GenerationRecord {
   thumb: string;
+  originalThumb: string | null;
+  isEdit: boolean;
   accent: string;
   timeLabel: string;
   costLabel: string;
@@ -16,7 +19,7 @@ interface HistoryRow extends GenerationRecord {
 @Component({
   selector: 'app-history-table',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, Badge],
+  imports: [DatePipe, Badge, Icon],
   templateUrl: './history-table.html',
   styleUrl: './history-table.scss',
 })
@@ -29,6 +32,8 @@ export class HistoryTable {
       return {
         ...r,
         thumb: resolveImageUrl(r.imageUrl),
+        originalThumb: r.originalImageUrl ? resolveImageUrl(r.originalImageUrl) : null,
+        isEdit: r.type === 'edit',
         accent: PROVIDER_CONFIG[provider]?.accent ?? 'var(--accent)',
         timeLabel: this.formatTime(r.generationTimeMs),
         costLabel: this.formatCost(r.estimatedCost),

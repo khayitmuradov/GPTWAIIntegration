@@ -65,7 +65,14 @@
 }
 
 .htable__img-col {
-  width: 64px;
+  width: 130px;
+}
+
+.thumb-pair {
+  display: flex;
+  align-items: center;
+  gap: $space-2;
+  color: var(--text-muted);
 }
 
 .thumb {
@@ -75,11 +82,17 @@
   overflow: hidden;
   background: var(--bg-active);
   border: 1px solid var(--border);
+  flex-shrink: 0;
 
   img {
     width: 100%;
     height: 100%;
     object-fit: cover;
+  }
+
+  &--sm {
+    width: 38px;
+    height: 38px;
   }
 }
 

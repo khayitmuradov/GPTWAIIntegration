@@ -8,4 +8,6 @@ public sealed record GenerationRecord(
     long GenerationTimeMs,
     decimal EstimatedCost,
     string ImageUrl,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    string Type = "generate",
+    string? OriginalImageUrl = null);

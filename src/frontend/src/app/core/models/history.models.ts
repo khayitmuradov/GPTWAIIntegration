@@ -11,4 +11,8 @@ export interface GenerationRecord {
   estimatedCost: number;
   imageUrl: string;
   createdAt: string;
+  /** 'generate' (text-to-image) or 'edit' (image-to-image). */
+  type?: string;
+  /** Source image URL for edit records. */
+  originalImageUrl?: string | null;
 }

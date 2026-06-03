@@ -3,6 +3,7 @@
     <thead>
       <tr>
         <th class="htable__img-col">Preview</th>
+        <th>Type</th>
         <th>Prompt</th>
         <th>Provider</th>
         <th>Model</th>
@@ -15,11 +16,26 @@
       @for (row of rows(); track row.id) {
         <tr>
           <td class="htable__img-col">
-            <div class="thumb">
-              @if (row.thumb) {
-                <img [src]="row.thumb" [alt]="row.prompt" loading="lazy" />
+            <div class="thumb-pair">
+              @if (row.originalThumb) {
+                <div class="thumb thumb--sm" title="Original">
+                  <img [src]="row.originalThumb" alt="Original" loading="lazy" />
+                </div>
+                <app-icon name="arrow-right" [size]="13" />
               }
+              <div class="thumb">
+                @if (row.thumb) {
+                  <img [src]="row.thumb" [alt]="row.prompt" loading="lazy" />
+                }
+              </div>
             </div>
+          </td>
+          <td>
+            @if (row.isEdit) {
+              <app-badge tone="brand">Edit</app-badge>
+            } @else {
+              <app-badge>Generate</app-badge>
+            }
           </td>
           <td class="htable__prompt" [title]="row.prompt">{{ row.prompt }}</td>
           <td>

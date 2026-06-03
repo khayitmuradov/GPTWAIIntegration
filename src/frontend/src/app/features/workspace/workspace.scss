@@ -98,23 +98,7 @@
   padding-top: $space-3;
 }
 
-.composer__bar {
-  display: flex;
-  align-items: center;
-  gap: $space-4;
-  flex-wrap: nowrap;
-}
-
-// Right cluster: inline options + generate button
-.bar-actions {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: $space-3;
-  min-width: 0;
-}
-
-// Mode selector
+// Mode selector (row 1)
 .modes {
   display: inline-flex;
   gap: $space-1;
@@ -149,49 +133,17 @@
   }
 }
 
-// Inline options group — pops open horizontally beside Generate.
-.opt-reveal {
-  display: grid;
-  grid-template-columns: 0fr;
-  transition: grid-template-columns $dur-slow $ease-out, opacity $dur $ease;
-  opacity: 0;
-
-  &.open {
-    grid-template-columns: 1fr;
-    opacity: 1;
-  }
-}
-
-.opt-reveal__inner {
-  overflow: hidden;
-  min-width: 0;
-}
-
-.options {
+// Mode-aware controls (row 2) — single horizontal row, wraps only if needed.
+.controls {
   display: flex;
   align-items: center;
-  gap: $space-2;
-  padding-right: $space-3;
+  gap: $space-3;
+  margin-top: $space-3;
+  flex-wrap: wrap;
 }
 
-// Horizontal collapse for the AI Model select (shown for Image only)
-.opt-collapse {
-  display: grid;
-  grid-template-columns: 1fr;
-  transition: grid-template-columns $dur-slow $ease-out, opacity $dur $ease, margin-right $dur-slow $ease-out;
-  opacity: 1;
-
-  &--hidden {
-    grid-template-columns: 0fr;
-    opacity: 0;
-    margin-right: -#{$space-2};
-    pointer-events: none;
-  }
-}
-
-.opt-collapse__inner {
-  overflow: hidden;
-  min-width: 0;
+.controls__generate {
+  margin-left: auto;
 }
 
 .select--inline {
@@ -201,6 +153,133 @@
   font-size: 0.85rem;
   padding-top: $space-2;
   padding-bottom: $space-2;
+}
+
+// Generic control button (used for Upload)
+.ctl-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: $space-2;
+  padding: $space-2 $space-4;
+  height: 40px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface-2);
+  color: var(--text-primary);
+  border-radius: $radius-md;
+  font-weight: 600;
+  font-size: 0.85rem;
+  transition: background $dur $ease, border-color $dur $ease;
+
+  &:hover {
+    background: var(--bg-hover);
+  }
+}
+
+// Upload chip with thumbnail + remove
+.upload {
+  display: inline-flex;
+}
+
+.upload__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: $space-2;
+  padding: $space-1 $space-2 $space-1 $space-1;
+  height: 40px;
+  border: 1px solid var(--border-strong);
+  border-radius: $radius-md;
+  background: var(--bg-surface-2);
+  max-width: 220px;
+}
+
+.upload__thumb {
+  width: 30px;
+  height: 30px;
+  border-radius: $radius-sm;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.upload__name {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.upload__remove {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  border-radius: $radius-sm;
+  flex-shrink: 0;
+
+  &:hover {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+  }
+}
+
+// Compare-both toggle (Edit mode)
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: $space-2;
+  cursor: pointer;
+  user-select: none;
+
+  input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+.toggle__track {
+  position: relative;
+  width: 38px;
+  height: 22px;
+  border-radius: $radius-pill;
+  background: var(--bg-active);
+  border: 1px solid var(--border-strong);
+  transition: background $dur $ease, border-color $dur $ease;
+}
+
+.toggle__thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
+  transition: transform $dur $ease;
+}
+
+.toggle input:checked + .toggle__track {
+  background: var(--accent);
+  border-color: var(--accent);
+
+  .toggle__thumb {
+    transform: translateX(16px);
+  }
+}
+
+.toggle input:focus-visible + .toggle__track {
+  box-shadow: var(--ring);
+}
+
+.toggle__label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-secondary);
 }
 
 // ---------------- Results ----------------
@@ -349,32 +428,43 @@
   color: var(--text-muted);
 }
 
+// Uploaded-image preview shown before an edit runs
+.edit-preview {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: $space-4;
+  padding: $space-6;
+  border: 1px dashed var(--border-strong);
+  border-radius: $radius-xl;
+  background: var(--bg-surface-2);
+
+  img {
+    max-width: 100%;
+    max-height: 360px;
+    border-radius: $radius-lg;
+    object-fit: contain;
+    box-shadow: var(--shadow-md);
+  }
+
+  figcaption {
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+    text-align: center;
+  }
+}
+
 @include down($bp-md) {
-  .composer__bar {
-    flex-wrap: wrap;
+  .controls {
     align-items: stretch;
   }
-  .bar-actions {
+  .controls__generate {
     margin-left: 0;
-    width: 100%;
-    flex-wrap: wrap;
-  }
-  .opt-reveal {
-    flex: 1;
-  }
-  .options {
-    flex-wrap: wrap;
-    padding-right: 0;
   }
   .select--inline {
     flex: 1;
     min-width: 130px;
-  }
-}
-
-@include down($bp-sm) {
-  .composer__bar {
-    flex-direction: column;
   }
   .modes {
     width: 100%;
