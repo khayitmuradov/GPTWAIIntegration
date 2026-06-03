@@ -58,13 +58,13 @@
 
 .composer__input {
   flex: 1;
+  width: 100%;
   border: none;
   background: transparent;
   resize: none;
-  // Fixed height — mode switches never resize the prompt.
-  height: 48px;
-  min-height: 48px;
-  max-height: 48px;
+  // Auto-grows via JS (autoGrow); caps at 50vh then scrolls for very long prompts.
+  min-height: 44px;
+  max-height: 50vh;
   padding: $space-2 0;
   font-size: 1.05rem;
   line-height: 1.6;
@@ -72,6 +72,7 @@
   font-family: inherit;
   outline: none;
   overflow-y: auto;
+  transition: height $dur-fast $ease;
   @include thin-scrollbar;
 
   &::placeholder {

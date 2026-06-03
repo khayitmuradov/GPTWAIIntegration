@@ -8,15 +8,18 @@
   </header>
 
   <!-- Composer -->
-  <form class="composer" (ngSubmit)="generate()">
+  <form #composer class="composer" (ngSubmit)="generate()" (focusout)="onComposerFocusOut($event)">
     <div class="composer__top">
       <span class="composer__lead"><app-icon name="sparkles" [size]="18" /></span>
       <textarea
+        #promptInput
         class="composer__input"
         rows="1"
+        maxlength="4000"
         [placeholder]="placeholder()"
         [ngModel]="prompt()"
         (ngModelChange)="prompt.set($event)"
+        (input)="autoGrow(promptInput)"
         (focus)="activate()"
         name="prompt"
       ></textarea>

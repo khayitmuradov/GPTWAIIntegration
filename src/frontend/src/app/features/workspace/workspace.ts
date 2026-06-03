@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  HostListener,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ImageApiService } from '../../core/api/image-api.service';
 import { TextApiService } from '../../core/api/text-api.service';
@@ -117,9 +126,44 @@ export class Workspace {
   });
   protected readonly editCompareCards = computed(() => this.editCompareResults().map((r) => this.toCard(r)));
 
+  /** Root of the prompt section — used for click-outside / focus-out detection. */
+  private readonly composerRef = viewChild<ElementRef<HTMLElement>>('composer');
+
   /** Reveal the controls when the prompt gains focus (Image mode is the default). */
   protected activate(): void {
     this.active.set(true);
+  }
+
+  /** Close the contextual controls when a click lands outside the prompt section. */
+  @HostListener('document:pointerdown', ['$event'])
+  protected onDocumentPointerDown(event: PointerEvent): void {
+    if (!this.active()) {
+      return;
+    }
+    const root = this.composerRef()?.nativeElement;
+    if (root && !root.contains(event.target as Node)) {
+      this.active.set(false);
+    }
+  }
+
+  @HostListener('document:keydown.escape')
+  protected onEscape(): void {
+    this.active.set(false);
+  }
+
+  /** Close on keyboard tab-out (focus moved to a real element outside the prompt section). */
+  protected onComposerFocusOut(event: FocusEvent): void {
+    const next = event.relatedTarget as Node | null;
+    const root = this.composerRef()?.nativeElement;
+    if (next && root && !root.contains(next)) {
+      this.active.set(false);
+    }
+  }
+
+  /** Grow the textarea to fit its content (capped, then scrolls). */
+  protected autoGrow(el: HTMLTextAreaElement): void {
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
   }
 
   protected setMode(mode: GenMode): void {
