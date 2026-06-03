@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { HistoryApiService } from '../../core/api/history-api.service';
 import { GenerationRecord, TextRecord } from '../../core/models/history.models';
 import { PROVIDER_LIST } from '../../core/api/api.config';
+import { WorkspaceStore } from '../../core/services/workspace-store';
 import { Button } from '../../shared/ui/button/button';
 import { Icon } from '../../shared/ui/icon/icon';
 import { Spinner } from '../../shared/ui/spinner/spinner';
@@ -23,6 +25,8 @@ type ProviderFilter = 'all' | string;
 })
 export class History {
   private readonly api = inject(HistoryApiService);
+  private readonly router = inject(Router);
+  private readonly store = inject(WorkspaceStore);
 
   protected readonly providers = PROVIDER_LIST;
 
@@ -53,11 +57,14 @@ export class History {
     );
   });
 
-  // Summary metrics for the active tab.
+  // Summary metrics for the active tab — filtered by the selected provider (images).
   protected readonly stats = computed(() => {
+    const provider = this.providerFilter();
     const list =
       this.tab() === 'images'
-        ? this.imageRecords().map((r) => ({ t: r.generationTimeMs, c: r.estimatedCost }))
+        ? this.imageRecords()
+            .filter((r) => provider === 'all' || r.provider === provider)
+            .map((r) => ({ t: r.generationTimeMs, c: r.estimatedCost }))
         : this.textRecords().map((r) => ({ t: r.generationTimeMs, c: r.estimatedCost }));
     const count = list.length;
     const avgTime = count ? list.reduce((s, r) => s + (r.t || 0), 0) / count : 0;
@@ -87,6 +94,17 @@ export class History {
 
   protected setTab(tab: HistoryTab): void {
     this.tab.set(tab);
+  }
+
+  /** Reopen a generation inside the Create Post workspace. */
+  protected openImage(record: GenerationRecord): void {
+    this.store.loadImageRecord(record);
+    this.router.navigate(['/create-post']);
+  }
+
+  protected openText(record: TextRecord): void {
+    this.store.loadTextRecord(record);
+    this.router.navigate(['/create-post']);
   }
 
   protected load(): void {

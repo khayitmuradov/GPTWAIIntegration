@@ -8,6 +8,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ConnectedPosition, OverlayModule } from '@angular/cdk/overlay';
 import { ImageApiService } from '../../core/api/image-api.service';
@@ -22,6 +23,12 @@ import {
 } from '../../core/models/image.models';
 import { copyToClipboard } from '../../core/services/media.util';
 import { ToastService } from '../../core/services/toast.service';
+import {
+  ActionType,
+  ContentType,
+  GenMode,
+  WorkspaceStore,
+} from '../../core/services/workspace-store';
 import { Button } from '../../shared/ui/button/button';
 import { Icon, IconName } from '../../shared/ui/icon/icon';
 import { Spinner } from '../../shared/ui/spinner/spinner';
@@ -29,9 +36,6 @@ import { EmptyState } from '../../shared/ui/empty-state/empty-state';
 import { ImageResultCard } from './image-result-card/image-result-card';
 import { ComparisonCard } from './comparison-card/comparison-card';
 
-export type ContentType = 'image' | 'video' | 'text';
-export type ActionType = 'generate' | 'edit';
-export type GenMode = 'single' | 'compare';
 /** Discriminator for which result view to render. */
 type ResultMode = 'image' | 'compare' | 'edit' | 'edit-compare' | 'text' | 'video';
 
@@ -50,6 +54,9 @@ const MAX_FILE_BYTES = 10 * 1024 * 1024;
   imports: [
     FormsModule,
     OverlayModule,
+    DatePipe,
+    DecimalPipe,
+    CurrencyPipe,
     Button,
     Icon,
     Spinner,
@@ -64,6 +71,7 @@ export class Workspace {
   private readonly imageApi = inject(ImageApiService);
   private readonly textApi = inject(TextApiService);
   private readonly toast = inject(ToastService);
+  private readonly store = inject(WorkspaceStore);
 
   protected readonly providers = PROVIDER_LIST;
   protected readonly sizes = SIZE_PRESETS;
@@ -76,16 +84,22 @@ export class Workspace {
     { id: 'text', label: 'Text', icon: 'text' },
   ];
 
-  // ----- Hierarchy state: Content type -> Action -> Mode -----
-  protected readonly contentType = signal<ContentType>('image');
-  protected readonly action = signal<ActionType>('generate');
-  protected readonly mode = signal<GenMode>('single');
-
-  // Shared inputs
-  protected readonly prompt = signal('');
-  protected readonly provider = signal<ImageProvider>('OpenAI');
-  protected readonly sizeId = signal('story');
-  protected readonly quality = signal('low');
+  // ----- Persistable workspace state (lives in the memory-only store) -----
+  protected readonly contentType = this.store.contentType;
+  protected readonly action = this.store.action;
+  protected readonly mode = this.store.mode;
+  protected readonly prompt = this.store.prompt;
+  protected readonly provider = this.store.provider;
+  protected readonly sizeId = this.store.sizeId;
+  protected readonly quality = this.store.quality;
+  protected readonly file = this.store.file;
+  protected readonly previewUrl = this.store.previewUrl;
+  protected readonly imageResult = this.store.imageResult;
+  protected readonly compareResults = this.store.compareResults;
+  protected readonly textResult = this.store.textResult;
+  protected readonly editResult = this.store.editResult;
+  protected readonly editCompareResults = this.store.editCompareResults;
+  protected readonly meta = this.store.meta;
 
   /** Actual gpt-image size sent to the API for the selected preset. */
   protected readonly sizeValue = computed(
@@ -99,22 +113,9 @@ export class Workspace {
     { originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom', offsetY: -8 },
   ];
 
-  // Upload (image edit)
-  protected readonly file = signal<File | null>(null);
-  protected readonly previewUrl = signal<string | null>(null);
-
-  // Request state
+  // Transient UI state (not persisted across navigation).
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
-
-  // Per-flow results
-  protected readonly imageResult = signal<GenerateImageResponse | null>(null);
-  protected readonly compareResults = signal<GenerateImageResponse[]>([]);
-  protected readonly textResult = signal<string | null>(null);
-  protected readonly editResult = signal<EditImageResponse | null>(null);
-  protected readonly editCompareResults = signal<EditImageResponse[]>([]);
-
-  // Controls stay hidden until the prompt is focused.
   protected readonly active = signal(false);
 
   // ----- Derived visibility -----
@@ -185,6 +186,21 @@ export class Workspace {
   });
   protected readonly editCompareCards = computed(() => this.editCompareResults().map((r) => this.toCard(r)));
 
+  /** Whether any generated content exists (drives result visibility across navigation). */
+  protected readonly hasOutput = computed(
+    () =>
+      !!this.imageResult() ||
+      this.compareResults().length > 0 ||
+      !!this.textResult() ||
+      !!this.editResult() ||
+      this.editCompareResults().length > 0,
+  );
+
+  /** Results stay visible whenever there's content/activity — not just on focus. */
+  protected readonly showResults = computed(
+    () => this.active() || this.loading() || !!this.error() || this.hasOutput(),
+  );
+
   // ----- Prompt section root (focus / click-outside) -----
   private readonly composerRef = viewChild<ElementRef<HTMLElement>>('composer');
   private readonly settingsBtnRef = viewChild<ElementRef<HTMLElement>>('settingsBtn');
@@ -252,6 +268,7 @@ export class Workspace {
     this.mode.set('single');
     this.settingsOpen.set(false);
     this.error.set(null);
+    this.meta.set(null);
   }
 
   /** Edit Image is a toggle: on → image edit, off → generation. */
@@ -303,6 +320,7 @@ export class Workspace {
 
     this.loading.set(true);
     this.error.set(null);
+    this.meta.set(null);
 
     if (this.isText()) {
       this.runText(prompt);

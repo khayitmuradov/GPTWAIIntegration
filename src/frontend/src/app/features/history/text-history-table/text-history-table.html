@@ -14,7 +14,8 @@
     </thead>
     <tbody>
       @for (row of rows(); track row.id) {
-        <tr>
+        <tr class="htable__row" (click)="rowClick.emit(row)" title="Open in Create Post">
+
           <td class="htable__prompt" [title]="row.prompt">{{ row.prompt }}</td>
           <td class="htable__text" [title]="row.generatedText">{{ row.generatedText }}</td>
           <td>

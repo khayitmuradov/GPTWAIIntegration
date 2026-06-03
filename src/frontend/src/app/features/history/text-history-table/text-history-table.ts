@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { TextRecord } from '../../../core/models/history.models';
 import { Badge, BadgeTone } from '../../../shared/ui/badge/badge';
@@ -19,6 +19,7 @@ interface TextRow extends TextRecord {
 })
 export class TextHistoryTable {
   readonly records = input.required<TextRecord[]>();
+  readonly rowClick = output<TextRecord>();
 
   protected readonly rows = computed<TextRow[]>(() =>
     this.records().map((r) => ({

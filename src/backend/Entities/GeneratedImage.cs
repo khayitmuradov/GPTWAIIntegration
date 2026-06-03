@@ -17,6 +17,12 @@ public sealed class GeneratedImage
 
     public bool IsComparisonResult { get; set; }
 
+    /// <summary>Requested size (e.g. "1536x1024") — used to restore the workspace.</summary>
+    public string? Size { get; set; }
+
+    /// <summary>Requested quality (low/medium/high).</summary>
+    public string? Quality { get; set; }
+
     public ContentStatus Status { get; set; } = ContentStatus.Draft;
 
     public long GenerationTimeMs { get; set; }

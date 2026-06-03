@@ -425,6 +425,37 @@
   margin-top: $space-6;
 }
 
+// Reopened-from-history metadata strip.
+.reopened {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: $space-2;
+  margin-bottom: $space-4;
+}
+
+.reopened__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px $space-3;
+  border-radius: $radius-pill;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.reopened__chip {
+  padding: 4px $space-3;
+  border-radius: $radius-pill;
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
 .state {
   @include card($space-8);
   border-style: dashed;

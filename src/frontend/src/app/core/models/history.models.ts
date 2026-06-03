@@ -17,6 +17,10 @@ export interface GenerationRecord {
   type?: string;
   /** Source image URL for edit records. */
   originalImageUrl?: string | null;
+  /** Requested size value (e.g. "1536x1024"), used to restore the workspace. */
+  size?: string | null;
+  /** Requested quality (low/medium/high). */
+  quality?: string | null;
 }
 
 /** A persisted text generation, from GET /api/texts/history. */

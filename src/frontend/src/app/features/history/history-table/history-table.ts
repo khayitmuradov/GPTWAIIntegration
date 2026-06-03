@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { GenerationRecord } from '../../../core/models/history.models';
 import { resolveImageUrl } from '../../../core/services/media.util';
@@ -25,6 +25,7 @@ interface HistoryRow extends GenerationRecord {
 })
 export class HistoryTable {
   readonly records = input.required<GenerationRecord[]>();
+  readonly rowClick = output<GenerationRecord>();
 
   protected readonly rows = computed<HistoryRow[]>(() =>
     this.records().map((r) => {

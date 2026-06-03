@@ -125,8 +125,8 @@
       message="Nothing matches your current search or filter. Try clearing them."
     />
   } @else if (tab() === 'images') {
-    <app-history-table [records]="filteredImages()" />
+    <app-history-table [records]="filteredImages()" (rowClick)="openImage($event)" />
   } @else {
-    <app-text-history-table [records]="filteredTexts()" />
+    <app-text-history-table [records]="filteredTexts()" (rowClick)="openText($event)" />
   }
 </div>

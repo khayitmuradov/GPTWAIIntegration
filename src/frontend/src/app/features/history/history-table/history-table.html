@@ -14,7 +14,8 @@
     </thead>
     <tbody>
       @for (row of rows(); track row.id) {
-        <tr>
+        <tr class="htable__row" (click)="rowClick.emit(row)" title="Open in Create Post">
+
           <td class="htable__img-col">
             <div class="thumb-pair">
               @if (row.originalThumb) {

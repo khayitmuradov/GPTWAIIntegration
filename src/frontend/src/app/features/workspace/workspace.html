@@ -212,7 +212,20 @@
 
   <!-- Results -->
   <section class="results">
-    @if (active()) {
+    @if (showResults()) {
+      @if (meta(); as m) {
+        <div class="reopened">
+          <span class="reopened__tag"><app-icon name="history" [size]="13" /> Reopened</span>
+          @if (m.status) {
+            <span class="reopened__chip">{{ m.status }}</span>
+          }
+          <span class="reopened__chip">{{ m.provider }} · {{ m.model }}</span>
+          <span class="reopened__chip">{{ m.generationTimeMs >= 1000 ? (m.generationTimeMs / 1000 | number: '1.1-1') + 's' : m.generationTimeMs + 'ms' }}</span>
+          <span class="reopened__chip">{{ m.estimatedCost | currency: 'USD' : 'symbol' : '1.4-4' }}</span>
+          <span class="reopened__chip">{{ m.createdAt | date: 'MMM d, y · HH:mm' }}</span>
+        </div>
+      }
+
       @if (resultMode() === 'video') {
         <app-empty-state
           icon="video"

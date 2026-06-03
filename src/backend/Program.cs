@@ -120,7 +120,7 @@ app.MapPost("/api/images/generate", async (
     sw.Stop();
 
     await SaveImageAsync(db, result, isComparison: false, originalImageUrl: null,
-        elapsedMs: sw.ElapsedMilliseconds, ct: ct);
+        elapsedMs: sw.ElapsedMilliseconds, size: request.Size, quality: request.Quality, ct: ct);
 
     return Results.Ok(result);
 });
@@ -167,9 +167,9 @@ app.MapPost("/api/images/compare", async (
 
     // Persist each provider's output as its own row (no separate comparison table).
     await SaveImageAsync(db, openAiResult, isComparison: true, originalImageUrl: null,
-        elapsedMs: sw.ElapsedMilliseconds, ct: ct);
+        elapsedMs: sw.ElapsedMilliseconds, size: request.Size, quality: request.Quality, ct: ct);
     await SaveImageAsync(db, nanoBananaResult, isComparison: true, originalImageUrl: null,
-        elapsedMs: sw.ElapsedMilliseconds, ct: ct);
+        elapsedMs: sw.ElapsedMilliseconds, size: request.Size, quality: request.Quality, ct: ct);
 
     var response = new CompareImagesResponse(
         Results:
@@ -223,7 +223,7 @@ app.MapPost("/api/images/edit", async (
 
     var result = await service.EditImageAsync(editRequest, ct);
 
-    await SaveEditAsync(db, result, isComparison: false, ct);
+    await SaveEditAsync(db, result, isComparison: false, size, quality, ct);
 
     return Results.Ok(result);
 }).DisableAntiforgery();
@@ -267,8 +267,8 @@ app.MapPost("/api/images/edit/compare", async (
     var nanoBananaResult = await nanoBananaTask;
 
     // Persist each provider's edit as its own row, flagged as a comparison result.
-    await SaveEditAsync(db, openAiResult, isComparison: true, ct);
-    await SaveEditAsync(db, nanoBananaResult, isComparison: true, ct);
+    await SaveEditAsync(db, openAiResult, isComparison: true, size, quality, ct);
+    await SaveEditAsync(db, nanoBananaResult, isComparison: true, size, quality, ct);
 
     var response = new CompareEditResponse(
         Results:
@@ -377,6 +377,8 @@ app.MapGet("/api/images/history", async (AppDbContext db, CancellationToken ct) 
             imageUrl = x.GeneratedImageUrl,
             originalImageUrl = x.OriginalImageUrl,
             isComparisonResult = x.IsComparisonResult,
+            size = x.Size,
+            quality = x.Quality,
             type = x.OriginalImageUrl != null ? "edit" : "generate",
             status = x.Status.ToString(),
             createdAt = x.CreatedAt,
@@ -498,6 +500,8 @@ static async Task SaveImageAsync(
     bool isComparison,
     string? originalImageUrl,
     long elapsedMs,
+    string? size,
+    string? quality,
     CancellationToken ct)
 {
     db.GeneratedImages.Add(new GeneratedImage
@@ -508,6 +512,8 @@ static async Task SaveImageAsync(
         GeneratedImageUrl = result.PublicUrl,
         OriginalImageUrl = originalImageUrl,
         IsComparisonResult = isComparison,
+        Size = size,
+        Quality = quality,
         Status = ContentStatus.Draft,
         GenerationTimeMs = elapsedMs,
         EstimatedCost = CostForImage(result.Provider),
@@ -520,6 +526,8 @@ static async Task SaveEditAsync(
     AppDbContext db,
     EditImageResponse result,
     bool isComparison,
+    string? size,
+    string? quality,
     CancellationToken ct)
 {
     db.GeneratedImages.Add(new GeneratedImage
@@ -530,6 +538,8 @@ static async Task SaveEditAsync(
         GeneratedImageUrl = result.PublicUrl,
         OriginalImageUrl = result.OriginalImageUrl,
         IsComparisonResult = isComparison,
+        Size = size,
+        Quality = quality,
         Status = ContentStatus.Draft,
         GenerationTimeMs = result.GenerationTimeMs,
         EstimatedCost = CostForImage(result.Provider),
