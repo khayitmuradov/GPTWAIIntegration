@@ -1,0 +1,145 @@
+@use 'variables' as *;
+@use 'mixins' as *;
+
+.social__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: $space-4;
+  flex-wrap: wrap;
+}
+
+// ---------------- Board ----------------
+.board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(260px, 1fr));
+  gap: $space-4;
+  align-items: start;
+  overflow-x: auto;
+  padding-bottom: $space-3;
+  @include thin-scrollbar;
+
+  @include down($bp-lg) {
+    // Let columns keep a usable width and scroll horizontally.
+    grid-auto-flow: column;
+    grid-auto-columns: 280px;
+    grid-template-columns: none;
+  }
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border);
+  border-radius: $radius-lg;
+  max-height: calc(100vh - #{$navbar-height} - 220px);
+}
+
+.column__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $space-2;
+  padding: $space-3 $space-4;
+  border-bottom: 1px solid var(--border);
+  position: relative;
+
+  // Status accent strip.
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    border-radius: $radius-lg $radius-lg 0 0;
+    background: var(--text-muted);
+  }
+  &[data-col='draft']::before { background: var(--text-muted); }
+  &[data-col='pending']::before { background: var(--warning); }
+  &[data-col='approved']::before { background: var(--success); }
+  &[data-col='published']::before { background: var(--accent); }
+}
+
+.column__title {
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.column__count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: $radius-pill;
+  background: var(--bg-active);
+  color: var(--text-secondary);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.column__list {
+  display: flex;
+  flex-direction: column;
+  gap: $space-3;
+  padding: $space-3;
+  overflow-y: auto;
+  min-height: 120px;
+  flex: 1;
+  @include thin-scrollbar;
+}
+
+.column__empty {
+  display: grid;
+  place-items: center;
+  min-height: 90px;
+  border: 1.5px dashed var(--border);
+  border-radius: $radius-md;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+// ---------------- Drag & drop ----------------
+.drag {
+  cursor: grab;
+
+  &:active {
+    cursor: grabbing;
+  }
+}
+
+.drag__placeholder {
+  min-height: 90px;
+  border: 1.5px dashed var(--accent);
+  border-radius: $radius-md;
+  background: var(--accent-soft);
+  opacity: 0.7;
+}
+
+.cdk-drag-animating {
+  transition: transform $dur $ease;
+}
+
+.column__list.cdk-drop-list-dragging .drag:not(.cdk-drag-placeholder) {
+  transition: transform $dur $ease;
+}
+
+// ---------------- States ----------------
+.state {
+  @include card($space-8);
+  border-style: dashed;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: $space-3;
+  color: var(--text-secondary);
+
+  &--error {
+    color: var(--danger);
+  }
+}

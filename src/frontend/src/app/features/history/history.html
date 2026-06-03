@@ -3,7 +3,7 @@
     <div>
       <h1 class="page-title"><app-icon name="history" [size]="26" /> History</h1>
       <p class="page-subtitle">
-        Every generation, logged. Review prompts, providers, latency and estimated cost across runs.
+        Every generation, logged. Review prompts, providers, latency, cost and status across runs.
       </p>
     </div>
     <app-button variant="secondary" (click)="load()" [loading]="loading()">
@@ -11,13 +11,37 @@
     </app-button>
   </header>
 
-  <!-- Summary stats -->
+  <!-- Image / Text tabs -->
+  <div class="tabs" role="tablist" aria-label="History type">
+    <button
+      class="tab"
+      role="tab"
+      [class.active]="tab() === 'images'"
+      [attr.aria-selected]="tab() === 'images'"
+      (click)="setTab('images')"
+    >
+      <app-icon name="image" [size]="17" /> Images
+      <span class="tab__count">{{ imageRecords().length }}</span>
+    </button>
+    <button
+      class="tab"
+      role="tab"
+      [class.active]="tab() === 'texts'"
+      [attr.aria-selected]="tab() === 'texts'"
+      (click)="setTab('texts')"
+    >
+      <app-icon name="text" [size]="17" /> Texts
+      <span class="tab__count">{{ textRecords().length }}</span>
+    </button>
+  </div>
+
+  <!-- Summary stats (active tab) -->
   <div class="stats">
     <div class="stat">
       <span class="stat__icon"><app-icon name="cube" [size]="18" /></span>
       <div>
         <p class="stat__value">{{ stats().count }}</p>
-        <p class="stat__label">Total generations</p>
+        <p class="stat__label">{{ tab() === 'images' ? 'Total images' : 'Total texts' }}</p>
       </div>
     </div>
     <div class="stat">
@@ -43,31 +67,33 @@
       <input
         class="search__input"
         type="search"
-        placeholder="Search prompts…"
+        [placeholder]="tab() === 'images' ? 'Search prompts…' : 'Search briefs or copy…'"
         [ngModel]="search()"
         (ngModelChange)="search.set($event)"
       />
     </div>
-    <div class="filters">
-      <button
-        class="filter-chip"
-        [class.active]="providerFilter() === 'all'"
-        (click)="providerFilter.set('all')"
-      >
-        All
-      </button>
-      @for (p of providers; track p.id) {
+    @if (tab() === 'images') {
+      <div class="filters">
         <button
           class="filter-chip"
-          [class.active]="providerFilter() === p.id"
-          [style.--accent]="p.accent"
-          (click)="providerFilter.set(p.id)"
+          [class.active]="providerFilter() === 'all'"
+          (click)="providerFilter.set('all')"
         >
-          <span class="filter-chip__dot" [style.background]="p.accent"></span>
-          {{ p.label }}
+          All
         </button>
-      }
-    </div>
+        @for (p of providers; track p.id) {
+          <button
+            class="filter-chip"
+            [class.active]="providerFilter() === p.id"
+            [style.--accent]="p.accent"
+            (click)="providerFilter.set(p.id)"
+          >
+            <span class="filter-chip__dot" [style.background]="p.accent"></span>
+            {{ p.label }}
+          </button>
+        }
+      </div>
+    }
   </div>
 
   <!-- Content states -->
@@ -84,17 +110,23 @@
     </div>
   } @else if (isEmpty()) {
     <app-empty-state
-      icon="history"
-      title="No generations yet"
-      message="Once you generate or compare images, every run will be logged here with full metrics."
+      [icon]="tab() === 'images' ? 'history' : 'text'"
+      [title]="tab() === 'images' ? 'No image generations yet' : 'No text generations yet'"
+      [message]="
+        tab() === 'images'
+          ? 'Once you generate, compare or edit images, every run will be logged here.'
+          : 'Once you generate campaign copy, every run will be logged here with full metrics.'
+      "
     />
-  } @else if (filtered().length === 0) {
+  } @else if (activeCount() === 0) {
     <app-empty-state
       icon="search"
       title="No matches"
-      message="No generations match your current search or filter. Try clearing them."
+      message="Nothing matches your current search or filter. Try clearing them."
     />
+  } @else if (tab() === 'images') {
+    <app-history-table [records]="filteredImages()" />
   } @else {
-    <app-history-table [records]="filtered()" />
+    <app-text-history-table [records]="filteredTexts()" />
   }
 </div>

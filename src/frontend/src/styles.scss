@@ -141,3 +141,19 @@ button {
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
+
+// CDK drag preview is appended to <body>, so it needs global styling.
+.cdk-drag-preview {
+  border-radius: $radius-md;
+  box-shadow: var(--shadow-lg);
+  cursor: grabbing;
+}
+
+.cdk-drag-preview app-post-card {
+  display: block;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: $radius-md;
+  overflow: hidden;
+}
+

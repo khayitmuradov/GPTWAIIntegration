@@ -1,0 +1,32 @@
+<div class="table-wrap">
+  <table class="htable">
+    <thead>
+      <tr>
+        <th>Brief</th>
+        <th>Generated copy</th>
+        <th>Provider</th>
+        <th>Model</th>
+        <th>Status</th>
+        <th class="num">Time</th>
+        <th class="num">Est. cost</th>
+        <th>Created</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of rows(); track row.id) {
+        <tr>
+          <td class="htable__prompt" [title]="row.prompt">{{ row.prompt }}</td>
+          <td class="htable__text" [title]="row.generatedText">{{ row.generatedText }}</td>
+          <td>
+            <app-badge [dot]="true">{{ row.provider }}</app-badge>
+          </td>
+          <td><code class="mono">{{ row.model }}</code></td>
+          <td><app-badge [tone]="row.statusTone">{{ row.status }}</app-badge></td>
+          <td class="num">{{ row.timeLabel }}</td>
+          <td class="num">{{ row.costLabel }}</td>
+          <td class="muted">{{ row.createdAt | date: 'MMM d, y · HH:mm' }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

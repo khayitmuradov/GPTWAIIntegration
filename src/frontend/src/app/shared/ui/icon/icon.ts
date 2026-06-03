@@ -23,7 +23,8 @@ export type IconName =
   | 'inbox'
   | 'edit'
   | 'upload'
-  | 'trash';
+  | 'trash'
+  | 'layout';
 
 /**
  * Lightweight, dependency-free SVG icon set. Strokes use `currentColor` so
@@ -131,6 +132,10 @@ export type IconName =
         }
         @case ('trash') {
           <path d="M3 6h18M8 6V4h8v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+        }
+        @case ('layout') {
+          <rect x="3" y="3" width="18" height="18" rx="2" />
+          <path d="M9 3v18M15 3v18" />
         }
       }
     </svg>

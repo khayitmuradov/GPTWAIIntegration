@@ -12,13 +12,6 @@ public sealed class NanoBananaImageService : IImageGenerationService
 {
     private const string PlaceholderImage = "https://placehold.co/1024x1024/png";
 
-    private readonly GenerationHistoryStore history;
-
-    public NanoBananaImageService(GenerationHistoryStore history)
-    {
-        this.history = history;
-    }
-
     public async Task<GenerateImageResponse> GenerateImageAsync(
         GenerateImageRequest request,
         CancellationToken ct)
@@ -47,18 +40,6 @@ public sealed class NanoBananaImageService : IImageGenerationService
         stopwatch.Stop();
 
         var fileId = Guid.NewGuid().ToString("N");
-
-        history.Add(new GenerationRecord(
-            Id: fileId,
-            Prompt: request.Prompt,
-            Provider: "NanoBanana",
-            Model: "nanobanana-v1",
-            GenerationTimeMs: stopwatch.ElapsedMilliseconds,
-            EstimatedCost: 0m,
-            ImageUrl: PlaceholderImage,
-            CreatedAt: DateTime.UtcNow,
-            Type: "edit",
-            OriginalImageUrl: request.OriginalImageUrl));
 
         return new EditImageResponse(
             ImageId: fileId,

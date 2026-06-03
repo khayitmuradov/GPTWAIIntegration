@@ -17,6 +17,12 @@ export const routes: Routes = [
         title: 'History · AI Workspace',
         loadComponent: () => import('./features/history/history').then((m) => m.History),
       },
+      {
+        path: 'social-posts',
+        title: 'Social Posts · AI Workspace',
+        loadComponent: () =>
+          import('./features/social-posts/social-posts').then((m) => m.SocialPosts),
+      },
     ],
   },
   { path: '**', redirectTo: '' },

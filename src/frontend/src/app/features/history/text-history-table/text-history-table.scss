@@ -1,0 +1,84 @@
+@use 'variables' as *;
+@use 'mixins' as *;
+
+:host {
+  display: block;
+}
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: $radius-lg;
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
+  @include thin-scrollbar;
+}
+
+.htable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  min-width: 820px;
+
+  thead th {
+    text-align: left;
+    padding: $space-4 $space-4;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    font-weight: 700;
+    background: var(--bg-surface-2);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+  }
+
+  tbody td {
+    padding: $space-3 $space-4;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+
+  tbody tr {
+    transition: background $dur $ease;
+
+    &:hover {
+      background: var(--bg-hover);
+    }
+
+    &:last-child td {
+      border-bottom: none;
+    }
+  }
+
+  .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .muted {
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+}
+
+.htable__prompt {
+  max-width: 240px;
+  color: var(--text-secondary);
+  @include clamp-lines(2);
+}
+
+.htable__text {
+  max-width: 360px;
+  color: var(--text-primary);
+  font-weight: 500;
+  @include clamp-lines(2);
+}
+
+.mono {
+  font-family: $font-mono;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}

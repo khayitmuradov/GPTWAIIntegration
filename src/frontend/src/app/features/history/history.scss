@@ -9,6 +9,59 @@
   flex-wrap: wrap;
 }
 
+// ---------------- Tabs ----------------
+.tabs {
+  display: inline-flex;
+  gap: $space-1;
+  padding: $space-1;
+  margin-bottom: $space-5;
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border);
+  border-radius: $radius-md;
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: $space-2;
+  padding: $space-2 $space-4;
+  border: none;
+  background: transparent;
+  border-radius: $radius-sm;
+  color: var(--text-secondary);
+  font-weight: 600;
+  font-size: 0.88rem;
+  transition: background $dur $ease, color $dur $ease, box-shadow $dur $ease;
+
+  &:hover {
+    color: var(--text-primary);
+  }
+
+  &.active {
+    background: var(--bg-surface);
+    color: var(--accent);
+    box-shadow: var(--shadow-sm);
+  }
+}
+
+.tab__count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: $radius-pill;
+  background: var(--bg-active);
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.tab.active .tab__count {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
 // ---------------- Stats ----------------
 .stats {
   display: grid;

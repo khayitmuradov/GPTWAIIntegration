@@ -1,0 +1,58 @@
+<div class="page social">
+  <header class="page-head social__head">
+    <div>
+      <h1 class="page-title"><app-icon name="layout" [size]="26" /> Social Posts</h1>
+    </div>
+    <app-button variant="secondary" (click)="load()" [loading]="loading()">
+      <app-icon name="history" [size]="16" /> Refresh
+    </app-button>
+  </header>
+
+  @if (loading()) {
+    <div class="state">
+      <app-spinner [size]="30" />
+      <p>Loading content…</p>
+    </div>
+  } @else if (error()) {
+    <div class="state state--error">
+      <app-icon name="alert" [size]="26" />
+      <p>{{ error() }}</p>
+      <app-button variant="secondary" (click)="load()">Retry</app-button>
+    </div>
+  } @else if (totalCount() === 0) {
+    <app-empty-state
+      icon="layout"
+      title="No content yet"
+      message="Generate images or text in Create Post — new content lands in the Draft column here."
+    />
+  } @else {
+    <div class="board" cdkDropListGroup>
+      @for (col of board; track col.def.key) {
+        <section class="column">
+          <header class="column__head" [attr.data-col]="col.def.key">
+            <span class="column__title">{{ col.def.label }}</span>
+            <span class="column__count">{{ col.items.length }}</span>
+          </header>
+
+          <div
+            class="column__list"
+            [id]="'list-' + col.def.key"
+            cdkDropList
+            [cdkDropListData]="col.items"
+            [cdkDropListConnectedTo]="listIds"
+            (cdkDropListDropped)="drop($event, col)"
+          >
+            @for (item of col.items; track item.id) {
+              <div class="drag" cdkDrag>
+                <div class="drag__placeholder" *cdkDragPlaceholder></div>
+                <app-post-card [item]="item" />
+              </div>
+            } @empty {
+              <div class="column__empty">Drop cards here</div>
+            }
+          </div>
+        </section>
+      }
+    </div>
+  }
+</div>

@@ -1,12 +1,27 @@
+using System.Diagnostics;
 using System.Net.Http.Headers;
+using System.Text.Json.Serialization;
+using GPTW.Plus.Api.Data;
+using GPTW.Plus.Api.Entities;
 using GPTW.Plus.Api.Models;
 using GPTW.Plus.Api.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
+
+// Accept enum names (e.g. "provider": "OpenAI") as documented, as well as numeric values.
+builder.Services.ConfigureHttpJsonOptions(options =>
+{
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+});
+
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseNpgsql(
+        builder.Configuration.GetConnectionString("DefaultConnection")));
 
 builder.Services.AddCors(options =>
 {
@@ -50,7 +65,6 @@ builder.Services.AddHttpClient<OpenAiImageService>(client =>
         new AuthenticationHeaderValue("Bearer", apiKey);
 });
 builder.Services.AddScoped<NanoBananaImageService>();
-builder.Services.AddSingleton<GenerationHistoryStore>();
 builder.Services.AddHttpClient<OpenAiTextService>(client =>
 {
     client.BaseAddress = new Uri("https://api.openai.com/v1/");
@@ -88,6 +102,7 @@ app.MapPost("/api/images/generate", async (
     GenerateImageRequest request,
     OpenAiImageService openAiService,
     NanoBananaImageService nanoBananaService,
+    AppDbContext db,
     CancellationToken ct) =>
 {
     if (string.IsNullOrWhiteSpace(request.Prompt))
@@ -100,7 +115,12 @@ app.MapPost("/api/images/generate", async (
         _ => throw new InvalidOperationException("Unsupported provider")
     };
 
+    var sw = Stopwatch.StartNew();
     var result = await service.GenerateImageAsync(request, ct);
+    sw.Stop();
+
+    await SaveImageAsync(db, result, isComparison: false, originalImageUrl: null,
+        elapsedMs: sw.ElapsedMilliseconds, ct: ct);
 
     return Results.Ok(result);
 });
@@ -109,12 +129,15 @@ app.MapPost("/api/images/compare", async (
     CompareImagesRequest request,
     OpenAiImageService openAiService,
     NanoBananaImageService nanoBananaService,
+    AppDbContext db,
     CancellationToken ct) =>
 {
     if (string.IsNullOrWhiteSpace(request.Prompt))
     {
         return Results.BadRequest("Prompt is required.");
     }
+
+    var sw = Stopwatch.StartNew();
 
     var openAiTask = openAiService.GenerateImageAsync(
         new GenerateImageRequest(
@@ -137,12 +160,22 @@ app.MapPost("/api/images/compare", async (
         ct);
 
     await Task.WhenAll(openAiTask, nanoBananaTask);
+    sw.Stop();
+
+    var openAiResult = await openAiTask;
+    var nanoBananaResult = await nanoBananaTask;
+
+    // Persist each provider's output as its own row (no separate comparison table).
+    await SaveImageAsync(db, openAiResult, isComparison: true, originalImageUrl: null,
+        elapsedMs: sw.ElapsedMilliseconds, ct: ct);
+    await SaveImageAsync(db, nanoBananaResult, isComparison: true, originalImageUrl: null,
+        elapsedMs: sw.ElapsedMilliseconds, ct: ct);
 
     var response = new CompareImagesResponse(
         Results:
         [
-            await openAiTask,
-            await nanoBananaTask
+            openAiResult,
+            nanoBananaResult
         ]);
 
     return Results.Ok(response);
@@ -157,6 +190,7 @@ app.MapPost("/api/images/edit", async (
     OpenAiImageService openAiService,
     NanoBananaImageService nanoBananaService,
     IWebHostEnvironment env,
+    AppDbContext db,
     CancellationToken ct) =>
 {
     if (string.IsNullOrWhiteSpace(prompt))
@@ -188,6 +222,9 @@ app.MapPost("/api/images/edit", async (
     };
 
     var result = await service.EditImageAsync(editRequest, ct);
+
+    await SaveEditAsync(db, result, isComparison: false, ct);
+
     return Results.Ok(result);
 }).DisableAntiforgery();
 
@@ -199,6 +236,7 @@ app.MapPost("/api/images/edit/compare", async (
     OpenAiImageService openAiService,
     NanoBananaImageService nanoBananaService,
     IWebHostEnvironment env,
+    AppDbContext db,
     CancellationToken ct) =>
 {
     if (string.IsNullOrWhiteSpace(prompt))
@@ -225,11 +263,18 @@ app.MapPost("/api/images/edit/compare", async (
 
     await Task.WhenAll(openAiTask, nanoBananaTask);
 
+    var openAiResult = await openAiTask;
+    var nanoBananaResult = await nanoBananaTask;
+
+    // Persist each provider's edit as its own row, flagged as a comparison result.
+    await SaveEditAsync(db, openAiResult, isComparison: true, ct);
+    await SaveEditAsync(db, nanoBananaResult, isComparison: true, ct);
+
     var response = new CompareEditResponse(
         Results:
         [
-            await openAiTask,
-            await nanoBananaTask
+            openAiResult,
+            nanoBananaResult
         ]);
 
     return Results.Ok(response);
@@ -238,6 +283,7 @@ app.MapPost("/api/images/edit/compare", async (
 app.MapPost("/api/text/generate", async (
     GenerateTextRequest request,
     OpenAiTextService textService,
+    AppDbContext db,
     CancellationToken ct) =>
 {
     if (string.IsNullOrWhiteSpace(request.Brief))
@@ -245,18 +291,159 @@ app.MapPost("/api/text/generate", async (
         return Results.BadRequest("Brief is required.");
     }
 
+    var sw = Stopwatch.StartNew();
     var generatedText =
         await textService.GenerateMarketingTextAsync(
             request.Brief,
             ct);
+    sw.Stop();
+
+    db.GeneratedTexts.Add(new GeneratedText
+    {
+        Prompt = request.Brief,
+        GeneratedTextValue = generatedText,
+        Provider = "OpenAI",
+        Model = "gpt-4.1-mini",
+        Status = ContentStatus.Draft,
+        GenerationTimeMs = sw.ElapsedMilliseconds,
+        EstimatedCost = 0.001m,
+    });
+    await db.SaveChangesAsync(ct);
 
     return Results.Ok(new GenerateTextResponse(
         GeneratedText: generatedText));
 });
 
-app.MapGet("/api/images/history", (GenerationHistoryStore store) =>
+// ---------------- Status workflow ----------------
+app.MapPatch("/api/images/{id:guid}/status", async (
+    Guid id,
+    UpdateStatusRequest request,
+    AppDbContext db,
+    CancellationToken ct) =>
 {
-    return Results.Ok(store.GetAll());
+    if (!Enum.TryParse<ContentStatus>(request.Status, ignoreCase: true, out var status)
+        || !Enum.IsDefined(status))
+    {
+        return Results.BadRequest($"Invalid status '{request.Status}'.");
+    }
+
+    var entity = await db.GeneratedImages.FindAsync([id], ct);
+    if (entity is null)
+        return Results.NotFound();
+
+    entity.Status = status;
+    entity.UpdatedAt = DateTime.UtcNow;
+    await db.SaveChangesAsync(ct);
+
+    return Results.Ok(entity);
+});
+
+app.MapPatch("/api/texts/{id:guid}/status", async (
+    Guid id,
+    UpdateStatusRequest request,
+    AppDbContext db,
+    CancellationToken ct) =>
+{
+    if (!Enum.TryParse<ContentStatus>(request.Status, ignoreCase: true, out var status)
+        || !Enum.IsDefined(status))
+    {
+        return Results.BadRequest($"Invalid status '{request.Status}'.");
+    }
+
+    var entity = await db.GeneratedTexts.FindAsync([id], ct);
+    if (entity is null)
+        return Results.NotFound();
+
+    entity.Status = status;
+    entity.UpdatedAt = DateTime.UtcNow;
+    await db.SaveChangesAsync(ct);
+
+    return Results.Ok(entity);
+});
+
+// ---------------- History ----------------
+app.MapGet("/api/images/history", async (AppDbContext db, CancellationToken ct) =>
+{
+    var items = await db.GeneratedImages
+        .OrderByDescending(x => x.CreatedAt)
+        .Select(x => new
+        {
+            id = x.Id,
+            prompt = x.Prompt,
+            provider = x.Provider,
+            model = x.Model,
+            generationTimeMs = x.GenerationTimeMs,
+            estimatedCost = x.EstimatedCost,
+            imageUrl = x.GeneratedImageUrl,
+            originalImageUrl = x.OriginalImageUrl,
+            isComparisonResult = x.IsComparisonResult,
+            type = x.OriginalImageUrl != null ? "edit" : "generate",
+            status = x.Status.ToString(),
+            createdAt = x.CreatedAt,
+            updatedAt = x.UpdatedAt,
+        })
+        .ToListAsync(ct);
+
+    return Results.Ok(items);
+});
+
+app.MapGet("/api/texts/history", async (AppDbContext db, CancellationToken ct) =>
+{
+    var items = await db.GeneratedTexts
+        .OrderByDescending(x => x.CreatedAt)
+        .Select(x => new
+        {
+            id = x.Id,
+            prompt = x.Prompt,
+            generatedText = x.GeneratedTextValue,
+            provider = x.Provider,
+            model = x.Model,
+            generationTimeMs = x.GenerationTimeMs,
+            estimatedCost = x.EstimatedCost,
+            status = x.Status.ToString(),
+            createdAt = x.CreatedAt,
+            updatedAt = x.UpdatedAt,
+        })
+        .ToListAsync(ct);
+
+    return Results.Ok(items);
+});
+
+// Unified Kanban feed: images + texts in one newest-first array.
+app.MapGet("/api/social-posts", async (AppDbContext db, CancellationToken ct) =>
+{
+    var images = await db.GeneratedImages.AsNoTracking().ToListAsync(ct);
+    var texts = await db.GeneratedTexts.AsNoTracking().ToListAsync(ct);
+
+    var items = images
+        .Select(x => new SocialPostItem(
+            Id: x.Id,
+            Type: "image",
+            Status: x.Status.ToString(),
+            Prompt: x.Prompt,
+            Provider: x.Provider,
+            Model: x.Model,
+            ImageUrl: x.GeneratedImageUrl,
+            OriginalImageUrl: x.OriginalImageUrl,
+            GeneratedText: null,
+            CreatedAt: x.CreatedAt,
+            UpdatedAt: x.UpdatedAt))
+        .Concat(texts.Select(x => new SocialPostItem(
+            Id: x.Id,
+            Type: "text",
+            Status: x.Status.ToString(),
+            Prompt: x.Prompt,
+            Provider: x.Provider,
+            Model: x.Model,
+            ImageUrl: null,
+            OriginalImageUrl: null,
+            GeneratedText: x.GeneratedTextValue,
+            CreatedAt: x.CreatedAt,
+            UpdatedAt: x.UpdatedAt)))
+        .OrderByDescending(x => x.CreatedAt)
+        .ToList();
+
+    return Results.Ok(items);
 });
 
 app.MapGet("/health", () => Results.Ok(new { status = "healthy" }))
@@ -303,3 +490,53 @@ static async Task<(byte[] Bytes, string FileName, string ContentType, string Url
 
     return (bytes, image.FileName, image.ContentType, $"/uploads/{savedName}", null);
 }
+
+// Persists a text-to-image generation (or compare) result as a Draft row.
+static async Task SaveImageAsync(
+    AppDbContext db,
+    GenerateImageResponse result,
+    bool isComparison,
+    string? originalImageUrl,
+    long elapsedMs,
+    CancellationToken ct)
+{
+    db.GeneratedImages.Add(new GeneratedImage
+    {
+        Prompt = result.Prompt,
+        Provider = result.Provider,
+        Model = result.Model,
+        GeneratedImageUrl = result.PublicUrl,
+        OriginalImageUrl = originalImageUrl,
+        IsComparisonResult = isComparison,
+        Status = ContentStatus.Draft,
+        GenerationTimeMs = elapsedMs,
+        EstimatedCost = CostForImage(result.Provider),
+    });
+    await db.SaveChangesAsync(ct);
+}
+
+// Persists an image-to-image edit (or edit-compare) result as a Draft row.
+static async Task SaveEditAsync(
+    AppDbContext db,
+    EditImageResponse result,
+    bool isComparison,
+    CancellationToken ct)
+{
+    db.GeneratedImages.Add(new GeneratedImage
+    {
+        Prompt = result.Prompt,
+        Provider = result.Provider,
+        Model = result.Model,
+        GeneratedImageUrl = result.PublicUrl,
+        OriginalImageUrl = result.OriginalImageUrl,
+        IsComparisonResult = isComparison,
+        Status = ContentStatus.Draft,
+        GenerationTimeMs = result.GenerationTimeMs,
+        EstimatedCost = CostForImage(result.Provider),
+    });
+    await db.SaveChangesAsync(ct);
+}
+
+// Simple per-provider cost estimate for the prototype.
+static decimal CostForImage(string provider) =>
+    provider.Equals("OpenAI", StringComparison.OrdinalIgnoreCase) ? 0.04m : 0m;

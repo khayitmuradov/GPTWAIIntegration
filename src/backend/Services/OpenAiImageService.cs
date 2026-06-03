@@ -10,13 +10,11 @@ public sealed class OpenAiImageService : IImageGenerationService
 {
     private readonly HttpClient httpClient;
     private readonly IWebHostEnvironment env;
-    private readonly GenerationHistoryStore history;
 
-    public OpenAiImageService(HttpClient httpClient, IWebHostEnvironment env, GenerationHistoryStore history)
+    public OpenAiImageService(HttpClient httpClient, IWebHostEnvironment env)
     {
         this.httpClient = httpClient;
         this.env = env;
-        this.history = history;
     }
 
     public async Task<GenerateImageResponse> GenerateImageAsync(GenerateImageRequest request, CancellationToken ct)
@@ -59,23 +57,11 @@ public sealed class OpenAiImageService : IImageGenerationService
         var fileId = Guid.NewGuid().ToString("N");
         var fileName = $"{fileId}.png";
         var folder = Path.Combine(env.WebRootPath ?? "wwwroot", "generated");
-        var stopwatch = Stopwatch.StartNew();
 
         Directory.CreateDirectory(folder);
 
         var fullPath = Path.Combine(folder, fileName);
         await File.WriteAllBytesAsync(fullPath, bytes, ct);
-
-        history.Add(new GenerationRecord(
-        Id: fileId,
-        Prompt: request.Prompt,
-        Provider: "OpenAI",
-        Model: request.Model ?? "gpt-image-2",
-        GenerationTimeMs: stopwatch.ElapsedMilliseconds,
-        EstimatedCost: 0.04m,
-        ImageUrl: $"https://localhost:7210/generated/{fileName}",
-        CreatedAt: DateTime.UtcNow
-        ));
 
         return new GenerateImageResponse(
             ImageId: fileId,
@@ -136,18 +122,6 @@ public sealed class OpenAiImageService : IImageGenerationService
 
         stopwatch.Stop();
         var publicUrl = $"/generated/{fileName}";
-
-        history.Add(new GenerationRecord(
-            Id: fileId,
-            Prompt: request.Prompt,
-            Provider: "OpenAI",
-            Model: model,
-            GenerationTimeMs: stopwatch.ElapsedMilliseconds,
-            EstimatedCost: 0.04m,
-            ImageUrl: publicUrl,
-            CreatedAt: DateTime.UtcNow,
-            Type: "edit",
-            OriginalImageUrl: request.OriginalImageUrl));
 
         return new EditImageResponse(
             ImageId: fileId,

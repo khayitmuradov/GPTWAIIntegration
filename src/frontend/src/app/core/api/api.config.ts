@@ -8,7 +8,15 @@ export const ENDPOINTS = {
   imageEdit: `${environment.apiBaseUrl}/api/images/edit`,
   imageEditCompare: `${environment.apiBaseUrl}/api/images/edit/compare`,
   imageHistory: `${environment.apiBaseUrl}/api/images/history`,
+  textHistory: `${environment.apiBaseUrl}/api/texts/history`,
   textGenerate: `${environment.apiBaseUrl}/api/text/generate`,
+  socialPosts: `${environment.apiBaseUrl}/api/social-posts`,
+} as const;
+
+/** Parameterized status-update endpoints (image vs text). */
+export const STATUS_ENDPOINTS = {
+  image: (id: string) => `${environment.apiBaseUrl}/api/images/${id}/status`,
+  text: (id: string) => `${environment.apiBaseUrl}/api/texts/${id}/status`,
 } as const;
 
 /**
