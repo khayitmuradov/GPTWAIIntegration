@@ -6,7 +6,6 @@
   background: var(--bg-surface);
   border: 1px solid var(--border);
   border-radius: $radius-md;
-  box-shadow: var(--shadow-sm);
   overflow: hidden;
   transition: box-shadow $dur $ease, transform $dur $ease, border-color $dur $ease;
 }
@@ -17,79 +16,70 @@
   transform: translateY(-1px);
 }
 
+// Full, uncropped generated image — the post content is shown exactly as produced.
 .card__media {
-  position: relative;
-  aspect-ratio: 4 / 3;
   background: var(--bg-surface-2);
 
   img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
     display: block;
+    width: 100%;
+    height: auto;
   }
 }
 
-.card__type {
-  position: absolute;
-  top: $space-2;
-  left: $space-2;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px $space-2;
-  font-size: 0.66rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  color: #fff;
-  background: rgba(0, 0, 0, 0.55);
-  border-radius: $radius-pill;
-  backdrop-filter: blur(4px);
-
-  &--inline {
-    position: static;
-    color: var(--accent);
-    background: var(--accent-soft);
-    align-self: flex-start;
-  }
+// Text posts: the generated copy is the content, shown as-is.
+.card__textbody {
+  padding: $space-5 $space-4;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+  @include clamp-lines(5);
 }
 
-.card__body {
-  padding: $space-3;
+// Light-gray caption strip under each card — prompt + model.
+.card__caption {
   display: flex;
   flex-direction: column;
-  gap: $space-3;
-
-  &--text {
-    gap: $space-2;
-  }
+  gap: 3px;
+  padding: $space-3 $space-4;
+  background: var(--bg-surface-2);
+  border-top: 1px solid var(--border);
+  min-width: 0;
 }
 
 .card__prompt {
-  font-size: 0.84rem;
+  font-size: 0.9rem;
   font-weight: 500;
   color: var(--text-primary);
-  @include clamp-lines(2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.card__text {
-  font-size: 0.92rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  line-height: 1.4;
-  color: var(--text-primary);
-  @include clamp-lines(4);
-}
-
-.card__meta {
-  display: flex;
+.card__model {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: $space-2;
-}
-
-.card__time {
-  font-size: 0.7rem;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
   color: var(--text-muted);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+// Provider dot: green for GPT, orange for Gemini (default).
+.card__dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--warning);
+
+  &--gpt {
+    background: var(--success);
+  }
 }

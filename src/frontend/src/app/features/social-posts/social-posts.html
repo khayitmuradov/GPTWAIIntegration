@@ -1,11 +1,6 @@
 <div class="page social">
-  <header class="page-head social__head">
-    <div>
-      <h1 class="page-title"><app-icon name="layout" [size]="26" /> Social Posts</h1>
-    </div>
-    <app-button variant="secondary" (click)="load()" [loading]="loading()">
-      <app-icon name="history" [size]="16" /> Refresh
-    </app-button>
+  <header class="social__head">
+    <h1 class="social__title">Dashboard</h1>
   </header>
 
   @if (loading()) {
@@ -29,9 +24,8 @@
     <div class="board" cdkDropListGroup>
       @for (col of board; track col.def.key) {
         <section class="column">
-          <header class="column__head" [attr.data-col]="col.def.key">
+          <header class="column__head">
             <span class="column__title">{{ col.def.label }}</span>
-            <span class="column__count">{{ col.items.length }}</span>
           </header>
 
           <div

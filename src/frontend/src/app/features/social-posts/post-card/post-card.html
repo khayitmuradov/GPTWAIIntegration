@@ -3,22 +3,15 @@
     @if (imageUrl()) {
       <img [src]="imageUrl()" [alt]="item().prompt" loading="lazy" />
     }
-    <span class="card__type"><app-icon name="image" [size]="12" /> Image</span>
-  </div>
-  <div class="card__body">
-    <p class="card__prompt" [title]="item().prompt">{{ item().prompt }}</p>
-    <div class="card__meta">
-      <app-badge [color]="accent()" [dot]="true">{{ item().provider | providerLabel }}</app-badge>
-      <span class="card__time">{{ item().createdAt | date: 'MMM d · HH:mm' }}</span>
-    </div>
   </div>
 } @else {
-  <div class="card__body card__body--text">
-    <span class="card__type card__type--inline"><app-icon name="text" [size]="12" /> Text</span>
-    <p class="card__text" [title]="item().generatedText || ''">{{ item().generatedText }}</p>
-    <div class="card__meta">
-      <app-badge [color]="accent()" [dot]="true">{{ item().provider | providerLabel }}</app-badge>
-      <span class="card__time">{{ item().createdAt | date: 'MMM d · HH:mm' }}</span>
-    </div>
-  </div>
+  <div class="card__textbody" [title]="item().generatedText || ''">{{ item().generatedText }}</div>
 }
+
+<div class="card__caption">
+  <span class="card__prompt" [title]="item().prompt">{{ item().prompt }}</span>
+  <span class="card__model">
+    <span class="card__dot" [class.card__dot--gpt]="item().provider === 'OpenAI'"></span>
+    {{ item().model | modelLabel }}
+  </span>
+</div>
