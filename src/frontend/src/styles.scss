@@ -5,7 +5,9 @@
 @use 'themes';
 @use 'mixins' as *;
 
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap');
+// 'Jost' is a geometric web fallback for Century Gothic (brand typeface) so the
+// 400/500/600/700 weight hierarchy renders consistently where Century Gothic is absent.
+@import url('https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap');
 
 *,
 *::before,
@@ -32,18 +34,19 @@ body {
   transition: background-color $dur $ease, color $dur $ease;
 }
 
-// Editorial headline treatment — confident, tight, presentation-ready (Gilroy/Poppins SemiBold).
+// Editorial headline treatment — confident, presentation-ready. Century Gothic is a
+// wide, tall geometric face, so headings use Bold (700), slightly tighter tracking,
+// and a touch more leading to avoid a cramped feel.
 h1, h2, h3, h4, h5 {
   margin: 0;
-  font-weight: 600;
-  letter-spacing: -0.025em;
-  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
   color: var(--text-primary);
 }
 
 h1 {
-  font-weight: 700;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.03em;
 }
 
 p {

@@ -13,6 +13,7 @@
   gap: $space-2;
   font-weight: 600;
   font-size: 0.9rem;
+  line-height: 1.2; // keep Century Gothic's tall caps from clipping in fixed rows
   border: 1px solid transparent;
   border-radius: $radius-md;
   transition: transform $dur-fast $ease, background $dur $ease, box-shadow $dur $ease,
@@ -37,16 +38,16 @@
     cursor: not-allowed;
   }
 
-  // Sizes
+  // Sizes — a touch more horizontal padding suits the wider Century Gothic glyphs
   &[data-size='sm'] {
-    padding: $space-2 $space-3;
+    padding: $space-2 $space-4;
     font-size: 0.82rem;
   }
   &[data-size='md'] {
-    padding: $space-3 $space-5;
+    padding: $space-3 $space-6;
   }
   &[data-size='lg'] {
-    padding: $space-4 $space-6;
+    padding: $space-4 $space-7;
     font-size: 0.98rem;
     border-radius: $radius-lg;
   }

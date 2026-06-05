@@ -22,11 +22,12 @@ $radius-xl: 18px;
 $radius-pill: 999px;
 
 // Typography
-// Gilroy is the GPTW brand typeface (commercial). Poppins is the closest
-// freely-available geometric sans; Century Gothic is the brand's system fallback.
-$font-sans: 'Poppins', 'Century Gothic', 'Avenir Next', -apple-system, BlinkMacSystemFont,
-  'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-// No monospace in the brand system — model ids etc. render in the brand sans.
+// Century Gothic is the GPTW brand-aligned geometric sans and the single typeface
+// used across the app. It ships with the system locally; 'Jost' is imported as a
+// near-identical geometric web fallback so the weight hierarchy still renders on
+// machines without Century Gothic. 'Futura'/'Avenir Next' cover other platforms.
+$font-sans: 'Century Gothic', 'Jost', 'Futura', 'Avenir Next', sans-serif;
+// One geometric identity throughout — model ids etc. render in the brand sans.
 $font-mono: $font-sans;
 
 // Layout
