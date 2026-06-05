@@ -9,6 +9,11 @@ export interface SocialPostItem {
   imageUrl?: string | null;
   originalImageUrl?: string | null;
   generatedText?: string | null;
+  generationTimeMs: number;
+  estimatedCost: number;
+  isComparisonResult: boolean;
+  size?: string | null;
+  quality?: string | null;
   createdAt: string;
   updatedAt?: string;
 }

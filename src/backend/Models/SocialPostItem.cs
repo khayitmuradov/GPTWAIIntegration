@@ -14,5 +14,10 @@ public sealed record SocialPostItem(
     string? ImageUrl,
     string? OriginalImageUrl,
     string? GeneratedText,
+    long GenerationTimeMs,
+    decimal EstimatedCost,
+    bool IsComparisonResult,
+    string? Size,
+    string? Quality,
     DateTime CreatedAt,
     DateTime UpdatedAt);

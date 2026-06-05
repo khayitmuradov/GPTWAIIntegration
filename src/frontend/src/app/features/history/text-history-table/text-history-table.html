@@ -16,8 +16,12 @@
       @for (row of rows(); track row.id) {
         <tr class="htable__row" (click)="rowClick.emit(row)" title="Open in Create Post">
 
-          <td class="htable__prompt" [title]="row.prompt">{{ row.prompt }}</td>
-          <td class="htable__text" [title]="row.generatedText">{{ row.generatedText }}</td>
+          <td class="htable__prompt">
+            <span class="cell-clamp" [title]="row.prompt">{{ row.prompt }}</span>
+          </td>
+          <td class="htable__text">
+            <span class="cell-clamp" [title]="row.generatedText">{{ row.generatedText }}</span>
+          </td>
           <td>
             <app-badge [dot]="true">{{ row.provider }}</app-badge>
           </td>

@@ -1,4 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import {
   CdkDragDrop,
   DragDropModule,
@@ -29,6 +30,7 @@ interface KanbanColumn {
 export class SocialPosts {
   private readonly api = inject(SocialPostsApiService);
   private readonly toast = inject(ToastService);
+  private readonly router = inject(Router);
 
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -36,6 +38,9 @@ export class SocialPosts {
 
   protected readonly board: KanbanColumn[] = KANBAN_COLUMNS.map((def) => ({ def, items: [] }));
   protected readonly listIds = this.board.map((c) => `list-${c.def.key}`);
+
+  // Guards the card click so a drag doesn't also trigger navigation.
+  private dragging = false;
 
   constructor() {
     this.load();
@@ -66,6 +71,23 @@ export class SocialPosts {
       const col = this.board.find((c) => c.def.status === item.status) ?? this.board[0];
       col.items.push(item);
     }
+  }
+
+  protected onDragStarted(): void {
+    this.dragging = true;
+  }
+
+  protected onDragEnded(): void {
+    // Clear after the trailing click that follows a drag has been handled.
+    setTimeout(() => (this.dragging = false), 0);
+  }
+
+  /** Open the metadata details page (ignored if the interaction was a drag). */
+  protected open(item: SocialPostItem): void {
+    if (this.dragging) {
+      return;
+    }
+    this.router.navigate(['/social-posts', item.id]);
   }
 
   protected drop(event: CdkDragDrop<SocialPostItem[]>, target: KanbanColumn): void {

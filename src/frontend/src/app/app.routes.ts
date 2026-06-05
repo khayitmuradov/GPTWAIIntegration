@@ -23,6 +23,12 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/social-posts/social-posts').then((m) => m.SocialPosts),
       },
+      {
+        path: 'social-posts/:id',
+        title: 'Post Details · AI Workspace',
+        loadComponent: () =>
+          import('./features/social-posts/post-details/post-details').then((m) => m.PostDetails),
+      },
     ],
   },
   { path: '**', redirectTo: '' },

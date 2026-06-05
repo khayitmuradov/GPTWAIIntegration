@@ -13,6 +13,11 @@ export class SocialPostsApiService {
     return this.http.get<SocialPostItem[]>(ENDPOINTS.socialPosts);
   }
 
+  /** A single unified item by id (image or text) — for the details page. */
+  getById(id: string): Observable<SocialPostItem> {
+    return this.http.get<SocialPostItem>(`${ENDPOINTS.socialPosts}/${id}`);
+  }
+
   /** Routes the status update to the correct endpoint based on item type. */
   updateStatus(item: SocialPostItem, status: ContentStatus): Observable<unknown> {
     const url =

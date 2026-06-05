@@ -43,7 +43,13 @@
             (cdkDropListDropped)="drop($event, col)"
           >
             @for (item of col.items; track item.id) {
-              <div class="drag" cdkDrag>
+              <div
+                class="drag"
+                cdkDrag
+                (cdkDragStarted)="onDragStarted()"
+                (cdkDragEnded)="onDragEnded()"
+                (click)="open(item)"
+              >
                 <div class="drag__placeholder" *cdkDragPlaceholder></div>
                 <app-post-card [item]="item" />
               </div>

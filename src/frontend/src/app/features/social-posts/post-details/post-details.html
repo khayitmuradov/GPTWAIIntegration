@@ -1,0 +1,129 @@
+<div class="page details">
+  <button class="back" (click)="back()">
+    <app-icon name="arrow-right" [size]="16" /> <span>Back to Social Posts</span>
+  </button>
+
+  @if (loading()) {
+    <div class="state"><app-spinner [size]="30" /><p>Loading post…</p></div>
+  } @else if (error() || !item()) {
+    <div class="state state--error">
+      <app-icon name="alert" [size]="26" />
+      <p>{{ error() || 'Post not found.' }}</p>
+      <app-button variant="secondary" (click)="back()">Back</app-button>
+    </div>
+  } @else if (item(); as it) {
+    <header class="details__head">
+      <div>
+        <h1 class="page-title">
+          <app-icon [name]="it.type === 'text' ? 'text' : 'image'" [size]="24" />
+          {{ it.type === 'text' ? 'Text post' : 'Image post' }}
+        </h1>
+        <p class="details__sub">{{ generationType() }} · {{ it.provider }} · {{ it.model }}</p>
+      </div>
+      <div class="details__actions">
+        @if (it.type !== 'text') {
+          <app-button variant="secondary" (click)="download()">
+            <app-icon name="download" [size]="16" /> Download
+          </app-button>
+        }
+        <app-button variant="secondary" (click)="openInCreatePost()">
+          <app-icon name="sparkles" [size]="16" /> Open in Create Post
+        </app-button>
+      </div>
+    </header>
+
+    <!-- Status control -->
+    <div class="status-bar">
+      <span class="status-bar__label">Status</span>
+      <div class="status-pills">
+        @for (s of statuses; track s.status) {
+          <button
+            type="button"
+            class="status-pill"
+            [class.active]="it.status === s.status"
+            [disabled]="savingStatus()"
+            (click)="setStatus(s.status)"
+          >
+            {{ s.label }}
+          </button>
+        }
+      </div>
+    </div>
+
+    <div class="details__grid">
+      <!-- Main generated content -->
+      <section class="preview">
+        @if (it.type === 'text') {
+          <figure class="quote">
+            <span class="quote__mark">“</span>
+            <blockquote>{{ it.generatedText }}</blockquote>
+          </figure>
+        } @else {
+          <div class="preview__img">
+            <img [src]="imageUrl()" [alt]="it.prompt" />
+          </div>
+          @if (it.originalImageUrl) {
+            <div class="preview__original">
+              <span class="preview__original-label">Original</span>
+              <img [src]="originalUrl()" alt="Original image" />
+            </div>
+          }
+        }
+      </section>
+
+      <!-- Metadata record -->
+      <aside class="meta-card">
+        <div class="meta-row meta-row--block">
+          <span class="meta-key">Prompt</span>
+          <p class="meta-val">{{ it.prompt }}</p>
+        </div>
+        <div class="meta-row">
+          <span class="meta-key">Provider · Model</span>
+          <span class="meta-val">
+            <span class="dot" [style.background]="accent()"></span>{{ it.provider }} · {{ it.model }}
+          </span>
+        </div>
+        <div class="meta-row">
+          <span class="meta-key">Generation type</span>
+          <span class="meta-val">{{ generationType() }}</span>
+        </div>
+        <div class="meta-row">
+          <span class="meta-key">Status</span>
+          <span class="meta-val">{{ it.status }}</span>
+        </div>
+        <div class="meta-row">
+          <span class="meta-key">Compare mode</span>
+          <span class="meta-val">{{ it.isComparisonResult ? 'Yes' : 'No' }}</span>
+        </div>
+        @if (it.type !== 'text') {
+          <div class="meta-row">
+            <span class="meta-key">Image size</span>
+            <span class="meta-val">{{ it.size || '—' }}</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-key">Quality</span>
+            <span class="meta-val">{{ it.quality || '—' }}</span>
+          </div>
+        }
+        <div class="meta-row">
+          <span class="meta-key">Generation time</span>
+          <span class="meta-val">
+            {{ it.generationTimeMs >= 1000 ? (it.generationTimeMs / 1000 | number: '1.1-1') + 's' : it.generationTimeMs + 'ms' }}
+          </span>
+        </div>
+        <div class="meta-row">
+          <span class="meta-key">Estimated cost</span>
+          <span class="meta-val">{{ it.estimatedCost | currency: 'USD' : 'symbol' : '1.4-4' }}</span>
+        </div>
+        <div class="meta-row">
+          <span class="meta-key">Created</span>
+          <span class="meta-val">{{ it.createdAt | date: 'MMM d, y · HH:mm' }}</span>
+        </div>
+        <div class="meta-row">
+          <span class="meta-key">Updated</span>
+          <span class="meta-val">{{ it.updatedAt | date: 'MMM d, y · HH:mm' }}</span>
+        </div>
+      </aside>
+    </div>
+  }
+</div>

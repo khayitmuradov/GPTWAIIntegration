@@ -418,34 +418,26 @@ app.MapGet("/api/social-posts", async (AppDbContext db, CancellationToken ct) =>
     var texts = await db.GeneratedTexts.AsNoTracking().ToListAsync(ct);
 
     var items = images
-        .Select(x => new SocialPostItem(
-            Id: x.Id,
-            Type: "image",
-            Status: x.Status.ToString(),
-            Prompt: x.Prompt,
-            Provider: x.Provider,
-            Model: x.Model,
-            ImageUrl: x.GeneratedImageUrl,
-            OriginalImageUrl: x.OriginalImageUrl,
-            GeneratedText: null,
-            CreatedAt: x.CreatedAt,
-            UpdatedAt: x.UpdatedAt))
-        .Concat(texts.Select(x => new SocialPostItem(
-            Id: x.Id,
-            Type: "text",
-            Status: x.Status.ToString(),
-            Prompt: x.Prompt,
-            Provider: x.Provider,
-            Model: x.Model,
-            ImageUrl: null,
-            OriginalImageUrl: null,
-            GeneratedText: x.GeneratedTextValue,
-            CreatedAt: x.CreatedAt,
-            UpdatedAt: x.UpdatedAt)))
+        .Select(MapImageItem)
+        .Concat(texts.Select(MapTextItem))
         .OrderByDescending(x => x.CreatedAt)
         .ToList();
 
     return Results.Ok(items);
+});
+
+// Single unified item (image or text) for the details page / deep-linking.
+app.MapGet("/api/social-posts/{id:guid}", async (Guid id, AppDbContext db, CancellationToken ct) =>
+{
+    var image = await db.GeneratedImages.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
+    if (image is not null)
+        return Results.Ok(MapImageItem(image));
+
+    var text = await db.GeneratedTexts.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
+    if (text is not null)
+        return Results.Ok(MapTextItem(text));
+
+    return Results.NotFound();
 });
 
 app.MapGet("/health", () => Results.Ok(new { status = "healthy" }))
@@ -550,3 +542,40 @@ static async Task SaveEditAsync(
 // Simple per-provider cost estimate for the prototype.
 static decimal CostForImage(string provider) =>
     provider.Equals("OpenAI", StringComparison.OrdinalIgnoreCase) ? 0.04m : 0m;
+
+// ----- Unified Social Post mapping -----
+static SocialPostItem MapImageItem(GeneratedImage x) => new(
+    Id: x.Id,
+    Type: "image",
+    Status: x.Status.ToString(),
+    Prompt: x.Prompt,
+    Provider: x.Provider,
+    Model: x.Model,
+    ImageUrl: x.GeneratedImageUrl,
+    OriginalImageUrl: x.OriginalImageUrl,
+    GeneratedText: null,
+    GenerationTimeMs: x.GenerationTimeMs,
+    EstimatedCost: x.EstimatedCost,
+    IsComparisonResult: x.IsComparisonResult,
+    Size: x.Size,
+    Quality: x.Quality,
+    CreatedAt: x.CreatedAt,
+    UpdatedAt: x.UpdatedAt);
+
+static SocialPostItem MapTextItem(GeneratedText x) => new(
+    Id: x.Id,
+    Type: "text",
+    Status: x.Status.ToString(),
+    Prompt: x.Prompt,
+    Provider: x.Provider,
+    Model: x.Model,
+    ImageUrl: null,
+    OriginalImageUrl: null,
+    GeneratedText: x.GeneratedTextValue,
+    GenerationTimeMs: x.GenerationTimeMs,
+    EstimatedCost: x.EstimatedCost,
+    IsComparisonResult: false,
+    Size: null,
+    Quality: null,
+    CreatedAt: x.CreatedAt,
+    UpdatedAt: x.UpdatedAt);

@@ -38,7 +38,9 @@
               <app-badge>Generate</app-badge>
             }
           </td>
-          <td class="htable__prompt" [title]="row.prompt">{{ row.prompt }}</td>
+          <td class="htable__prompt">
+            <span class="cell-clamp" [title]="row.prompt">{{ row.prompt }}</span>
+          </td>
           <td>
             <app-badge [color]="row.accent" [dot]="true">{{ row.provider }}</app-badge>
           </td>

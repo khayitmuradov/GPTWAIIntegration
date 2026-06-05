@@ -68,13 +68,16 @@
 .htable__prompt {
   max-width: 240px;
   color: var(--text-secondary);
-  @include clamp-lines(2);
 }
 
 .htable__text {
   max-width: 360px;
   color: var(--text-primary);
   font-weight: 500;
+}
+
+// Clamp on an inner element so the <td> keeps its table-cell layout.
+.cell-clamp {
   @include clamp-lines(2);
 }
 
