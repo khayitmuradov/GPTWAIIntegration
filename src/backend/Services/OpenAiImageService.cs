@@ -24,7 +24,7 @@ public sealed class OpenAiImageService : IImageGenerationService
             model = request.Model ?? "gpt-image-2",
             prompt = request.Prompt,
             n = request.N,
-            size = request.Size,
+            size = SnapToSupportedSize(request.Size),
             quality = request.Quality
         };
 
@@ -87,8 +87,9 @@ public sealed class OpenAiImageService : IImageGenerationService
         form.Add(new StringContent(model), "model");
         form.Add(new StringContent("1"), "n");
 
-        if (!string.IsNullOrWhiteSpace(request.Size))
-            form.Add(new StringContent(request.Size), "size");
+        var snappedSize = SnapToSupportedSize(request.Size);
+        if (!string.IsNullOrWhiteSpace(snappedSize))
+            form.Add(new StringContent(snappedSize), "size");
         if (!string.IsNullOrWhiteSpace(request.Quality))
             form.Add(new StringContent(request.Quality), "quality");
 
@@ -133,5 +134,27 @@ public sealed class OpenAiImageService : IImageGenerationService
             GeneratedFileName: fileName,
             PublicUrl: publicUrl,
             GenerationTimeMs: stopwatch.ElapsedMilliseconds);
+    }
+
+    /// <summary>
+    /// gpt-image-2 only supports 1024x1024, 1536x1024 and 1024x1536. Snap any
+    /// requested size to the nearest supported one by aspect ratio.
+    /// </summary>
+    private static string SnapToSupportedSize(string? size)
+    {
+        if (!string.IsNullOrWhiteSpace(size))
+        {
+            var parts = size.Split('x');
+            if (parts.Length == 2
+                && int.TryParse(parts[0], out var w)
+                && int.TryParse(parts[1], out var h)
+                && h > 0)
+            {
+                var ratio = (double)w / h;
+                if (ratio >= 1.2) return "1536x1024"; // landscape
+                if (ratio <= 0.83) return "1024x1536"; // portrait
+            }
+        }
+        return "1024x1024"; // square / unknown
     }
 }

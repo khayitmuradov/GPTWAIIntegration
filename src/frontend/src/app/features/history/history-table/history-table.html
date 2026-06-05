@@ -42,9 +42,9 @@
             <span class="cell-clamp" [title]="row.prompt">{{ row.prompt }}</span>
           </td>
           <td>
-            <app-badge [color]="row.accent" [dot]="true">{{ row.provider }}</app-badge>
+            <app-badge [color]="row.accent" [dot]="true">{{ row.provider | providerLabel }}</app-badge>
           </td>
-          <td><code class="mono">{{ row.model }}</code></td>
+          <td><code class="mono">{{ row.model | modelLabel }}</code></td>
           <td class="num">{{ row.timeLabel }}</td>
           <td class="num">{{ row.costLabel }}</td>
           <td class="muted">{{ row.createdAt | date: 'MMM d, y · HH:mm' }}</td>

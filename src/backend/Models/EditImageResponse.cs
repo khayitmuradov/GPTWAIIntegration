@@ -9,4 +9,5 @@ public sealed record EditImageResponse(
     string OriginalImageUrl,
     string GeneratedFileName,
     string PublicUrl,
-    long GenerationTimeMs);
+    long GenerationTimeMs,
+    string? Error = null);

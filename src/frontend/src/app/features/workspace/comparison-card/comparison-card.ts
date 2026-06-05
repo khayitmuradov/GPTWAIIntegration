@@ -5,12 +5,13 @@ import { PROVIDER_CONFIG } from '../../../core/api/api.config';
 import { Badge } from '../../../shared/ui/badge/badge';
 import { Button } from '../../../shared/ui/button/button';
 import { Icon } from '../../../shared/ui/icon/icon';
+import { ModelLabelPipe, ProviderLabelPipe } from '../../../shared/ui/display.pipes';
 
 /** One side of the benchmarking comparison. Presentational. */
 @Component({
   selector: 'app-comparison-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Badge, Button, Icon],
+  imports: [Badge, Button, Icon, ProviderLabelPipe, ModelLabelPipe],
   templateUrl: './comparison-card.html',
   styleUrl: './comparison-card.scss',
 })

@@ -18,7 +18,7 @@
           <app-icon [name]="it.type === 'text' ? 'text' : 'image'" [size]="24" />
           {{ it.type === 'text' ? 'Text post' : 'Image post' }}
         </h1>
-        <p class="details__sub">{{ generationType() }} · {{ it.provider }} · {{ it.model }}</p>
+        <p class="details__sub">{{ generationType() }} · {{ it.provider | providerLabel }} · {{ it.model | modelLabel }}</p>
       </div>
       <div class="details__actions">
         @if (it.type !== 'text') {
@@ -80,7 +80,7 @@
         <div class="meta-row">
           <span class="meta-key">Provider · Model</span>
           <span class="meta-val">
-            <span class="dot" [style.background]="accent()"></span>{{ it.provider }} · {{ it.model }}
+            <span class="dot" [style.background]="accent()"></span>{{ it.provider | providerLabel }} · {{ it.model | modelLabel }}
           </span>
         </div>
         <div class="meta-row">

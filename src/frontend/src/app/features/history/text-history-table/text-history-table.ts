@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { DatePipe } from '@angular/common';
 import { TextRecord } from '../../../core/models/history.models';
 import { Badge, BadgeTone } from '../../../shared/ui/badge/badge';
+import { ProviderLabelPipe } from '../../../shared/ui/display.pipes';
 
 interface TextRow extends TextRecord {
   timeLabel: string;
@@ -13,7 +14,7 @@ interface TextRow extends TextRecord {
 @Component({
   selector: 'app-text-history-table',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, Badge],
+  imports: [DatePipe, Badge, ProviderLabelPipe],
   templateUrl: './text-history-table.html',
   styleUrl: './text-history-table.scss',
 })

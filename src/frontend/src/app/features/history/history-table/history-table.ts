@@ -5,6 +5,7 @@ import { resolveImageUrl } from '../../../core/services/media.util';
 import { PROVIDER_CONFIG } from '../../../core/api/api.config';
 import { Badge } from '../../../shared/ui/badge/badge';
 import { Icon } from '../../../shared/ui/icon/icon';
+import { ModelLabelPipe, ProviderLabelPipe } from '../../../shared/ui/display.pipes';
 
 interface HistoryRow extends GenerationRecord {
   thumb: string;
@@ -19,7 +20,7 @@ interface HistoryRow extends GenerationRecord {
 @Component({
   selector: 'app-history-table',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, Badge, Icon],
+  imports: [DatePipe, Badge, Icon, ProviderLabelPipe, ModelLabelPipe],
   templateUrl: './history-table.html',
   styleUrl: './history-table.scss',
 })

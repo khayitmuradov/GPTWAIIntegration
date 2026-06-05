@@ -11,18 +11,18 @@
     />
     <span class="result__provider-chip" [style.--chip]="accent()">
       <app-icon name="cube" [size]="13" />
-      {{ result().provider }}
+      {{ result().provider | providerLabel }}
     </span>
   </div>
 
   <div class="result__meta">
     <div class="result__row">
       <span class="result__label">Provider</span>
-      <app-badge [color]="accent()" [dot]="true">{{ result().provider }}</app-badge>
+      <app-badge [color]="accent()" [dot]="true">{{ result().provider | providerLabel }}</app-badge>
     </div>
     <div class="result__row">
       <span class="result__label">Model</span>
-      <code class="result__mono">{{ result().model }}</code>
+      <code class="result__mono">{{ result().model | modelLabel }}</code>
     </div>
     <div class="result__prompt">
       <span class="result__label">Prompt</span>

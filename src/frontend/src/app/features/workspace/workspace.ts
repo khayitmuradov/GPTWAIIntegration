@@ -9,6 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
+import { ModelLabelPipe, ProviderLabelPipe } from '../../shared/ui/display.pipes';
 import { FormsModule } from '@angular/forms';
 import { ConnectedPosition, OverlayModule } from '@angular/cdk/overlay';
 import { ImageApiService } from '../../core/api/image-api.service';
@@ -57,6 +58,8 @@ const MAX_FILE_BYTES = 10 * 1024 * 1024;
     DatePipe,
     DecimalPipe,
     CurrencyPipe,
+    ProviderLabelPipe,
+    ModelLabelPipe,
     Button,
     Icon,
     Spinner,
@@ -423,6 +426,7 @@ export class Workspace {
       prompt: e.prompt,
       fileName: e.generatedFileName,
       publicUrl: e.publicUrl,
+      error: e.error,
     };
   }
 }

@@ -51,8 +51,8 @@ export const PROVIDER_CONFIG: Record<ImageProvider, ProviderMeta> = {
   },
   NanoBanana: {
     id: 'NanoBanana',
-    label: 'NanoBanana',
-    model: 'nanobanana-v1',
+    label: 'Gemini 3 Flash Image',
+    model: 'gemini-3.1-flash-image',
     wireId: 2,
     accent: '#f5a524',
   },
@@ -63,4 +63,18 @@ export const PROVIDER_LIST: ProviderMeta[] = Object.values(PROVIDER_CONFIG);
 /** Resolve the value to place in the request body's `provider` field. */
 export function toProviderWire(provider: ImageProvider): ImageProvider | ProviderWireId {
   return SEND_PROVIDER_AS_STRING ? provider : PROVIDER_CONFIG[provider].wireId;
+}
+
+/** Display label for a stored provider value (e.g. "NanoBanana" -> "Gemini 3 Flash Image"). */
+export function providerLabel(provider: string | null | undefined): string {
+  if (!provider) return '';
+  return PROVIDER_CONFIG[provider as ImageProvider]?.label ?? provider;
+}
+
+/** Friendly model label; legacy NanoBanana/Gemini ids are shown as "gemini-3-flash-image". */
+export function modelLabel(model: string | null | undefined): string {
+  if (!model) return '';
+  const m = model.toLowerCase();
+  if (m.includes('nanobanana') || m.includes('gemini')) return 'gemini-3.1-flash-image';
+  return model;
 }

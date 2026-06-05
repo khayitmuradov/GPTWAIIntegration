@@ -54,11 +54,12 @@
   // Variants
   &[data-variant='primary'] {
     color: #fff;
-    background: var(--grad-brand);
-    box-shadow: 0 6px 18px rgba(109, 94, 252, 0.35);
+    background: var(--accent);
+    box-shadow: var(--shadow-sm);
 
     &:hover:not(:disabled) {
-      box-shadow: 0 10px 26px rgba(109, 94, 252, 0.45);
+      background: var(--accent-hover);
+      box-shadow: var(--shadow-md);
     }
   }
 

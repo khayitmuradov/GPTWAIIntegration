@@ -15,11 +15,21 @@ import { WorkspaceStore } from '../../../core/services/workspace-store';
 import { Button } from '../../../shared/ui/button/button';
 import { Icon } from '../../../shared/ui/icon/icon';
 import { Spinner } from '../../../shared/ui/spinner/spinner';
+import { ModelLabelPipe, ProviderLabelPipe } from '../../../shared/ui/display.pipes';
 
 @Component({
   selector: 'app-post-details',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, DecimalPipe, CurrencyPipe, Button, Icon, Spinner],
+  imports: [
+    DatePipe,
+    DecimalPipe,
+    CurrencyPipe,
+    Button,
+    Icon,
+    Spinner,
+    ProviderLabelPipe,
+    ModelLabelPipe,
+  ],
   templateUrl: './post-details.html',
   styleUrl: './post-details.scss',
 })

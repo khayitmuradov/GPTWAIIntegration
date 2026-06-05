@@ -8,18 +8,35 @@
 // ---------------- Hero ----------------
 .ws-hero {
   text-align: center;
-  margin: $space-5 0 $space-6;
+  margin: $space-8 0 $space-6;
+}
+
+.ws-hero__eyebrow {
+  display: inline-block;
+  margin-bottom: $space-3;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
 }
 
 .ws-hero__title {
-  font-size: clamp(1.6rem, 3vw, 2.2rem);
-  letter-spacing: -0.03em;
+  font-size: clamp(1.9rem, 3.6vw, 2.7rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+}
+
+.ws-hero__accent {
+  color: var(--accent);
 }
 
 .ws-hero__sub {
-  margin-top: $space-2;
+  margin: $space-3 auto 0;
+  max-width: 52ch;
   color: var(--text-secondary);
-  font-size: 0.95rem;
+  font-size: 1rem;
 }
 
 // ---------------- Composer ----------------
@@ -27,8 +44,8 @@
   background: var(--bg-surface);
   border: 1px solid var(--border);
   border-radius: $radius-xl;
-  box-shadow: var(--shadow-lg);
-  padding: $space-4 $space-4 $space-3;
+  box-shadow: var(--shadow-md);
+  padding: $space-5 $space-5 $space-4;
   transition: border-color $dur $ease, box-shadow $dur $ease;
 
   &:focus-within {
@@ -216,8 +233,9 @@
 
 // Popover panel (rendered via CDK overlay at body level).
 .popover {
-  width: 300px;
-  max-height: 72vh;
+  width: 400px;
+  max-width: calc(100vw - #{$space-6});
+  max-height: 80vh;
   overflow-y: auto;
   background: var(--bg-elevated);
   border: 1px solid var(--border);
@@ -287,12 +305,8 @@
 // Size tiles — aspect-ratio glyph + platform name + target dimensions.
 .size-tiles {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: $space-2;
-  max-height: 240px;
-  overflow-y: auto;
-  padding-right: 2px;
-  @include thin-scrollbar;
 }
 
 .size-tile {

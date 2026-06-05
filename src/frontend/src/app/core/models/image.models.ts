@@ -26,6 +26,8 @@ export interface GenerateImageResponse {
   prompt: string;
   fileName: string;
   publicUrl: string;
+  /** Set when this provider failed in a compare (the other may still succeed). */
+  error?: string | null;
 }
 
 /** Request body for POST /api/images/compare. */
@@ -51,6 +53,7 @@ export interface EditImageResponse {
   generatedFileName: string;
   publicUrl: string;
   generationTimeMs: number;
+  error?: string | null;
 }
 
 /** Response from POST /api/images/edit/compare. */

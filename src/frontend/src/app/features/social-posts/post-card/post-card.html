@@ -8,7 +8,7 @@
   <div class="card__body">
     <p class="card__prompt" [title]="item().prompt">{{ item().prompt }}</p>
     <div class="card__meta">
-      <app-badge [color]="accent()" [dot]="true">{{ item().provider }}</app-badge>
+      <app-badge [color]="accent()" [dot]="true">{{ item().provider | providerLabel }}</app-badge>
       <span class="card__time">{{ item().createdAt | date: 'MMM d · HH:mm' }}</span>
     </div>
   </div>
@@ -17,7 +17,7 @@
     <span class="card__type card__type--inline"><app-icon name="text" [size]="12" /> Text</span>
     <p class="card__text" [title]="item().generatedText || ''">{{ item().generatedText }}</p>
     <div class="card__meta">
-      <app-badge [color]="accent()" [dot]="true">{{ item().provider }}</app-badge>
+      <app-badge [color]="accent()" [dot]="true">{{ item().provider | providerLabel }}</app-badge>
       <span class="card__time">{{ item().createdAt | date: 'MMM d · HH:mm' }}</span>
     </div>
   </div>

@@ -1,74 +1,78 @@
 // ============================================================
-//  Theme tokens as CSS custom properties.
+//  GPTW brand theme tokens as CSS custom properties.
+//  Aligned to Great Place To Work Brand Book 2.0.2:
+//    Brand Red #FF1628 (hero accent), Brand Black #11131C,
+//    and the cool secondary gray scale (#F5F8F6 -> #22262D).
 //  Light is the default (:root); dark applies via [data-theme="dark"].
 // ============================================================
 
 :root {
-  // Surfaces
-  --bg-app: #f6f7fb;
+  // Surfaces — light, warm-cool, editorial
+  --bg-app: #f5f8f6;        // Gray 1
   --bg-surface: #ffffff;
-  --bg-surface-2: #fbfbfd;
+  --bg-surface-2: #f5f8f6;  // Gray 1
   --bg-elevated: #ffffff;
   --bg-input: #ffffff;
-  --bg-hover: #f1f2f7;
-  --bg-active: #e9ebf3;
+  --bg-hover: #edf1ef;      // Gray 2
+  --bg-active: #dee5e4;     // Gray 3
 
-  // Text
-  --text-primary: #0f1222;
-  --text-secondary: #545978;
-  --text-muted: #8a8fa8;
+  // Text — Brand Black + cool grays
+  --text-primary: #11131c;  // Brand Black
+  --text-secondary: #555e66; // Gray 8
+  --text-muted: #879298;     // Gray 6
   --text-inverse: #ffffff;
 
-  // Borders
-  --border: #e6e8f0;
-  --border-strong: #d4d7e3;
+  // Borders — light, cool hairlines
+  --border: #e6ebe9;
+  --border-strong: #d2dad8; // ~Gray 3/4
 
-  // Brand / accent
-  --accent: #6d5efc;
-  --accent-hover: #5b4cf0;
-  --accent-soft: rgba(109, 94, 252, 0.12);
-  --accent-2: #c44eff;
+  // Brand / accent — Brand Red is the hero, used for emphasis only
+  --accent: #ff1628;
+  --accent-hover: #e00e1f;
+  --accent-soft: rgba(255, 22, 40, 0.1);
+  --accent-2: #516a72;      // Teal 10 — reserved for data-viz secondary
 
-  // Status
-  --success: #18b368;
-  --success-soft: rgba(24, 179, 104, 0.12);
+  // Status / workflow
+  --success: #17926a;
+  --success-soft: rgba(23, 146, 106, 0.12);
   --danger: #e5484d;
   --danger-soft: rgba(229, 72, 77, 0.12);
-  --warning: #f5a524;
-  --info: #3a8bfd;
+  --warning: #e08a1e;
+  --info: #3e7ca8;
 
-  // Gradients & shadows
-  --grad-brand: linear-gradient(135deg, #6d5efc 0%, #a248ff 50%, #c44eff 100%);
-  --grad-surface: linear-gradient(180deg, #ffffff 0%, #fbfbfd 100%);
-  --shadow-sm: 0 1px 2px rgba(16, 18, 34, 0.04), 0 1px 3px rgba(16, 18, 34, 0.06);
-  --shadow-md: 0 4px 12px rgba(16, 18, 34, 0.06), 0 2px 4px rgba(16, 18, 34, 0.04);
-  --shadow-lg: 0 18px 40px rgba(16, 18, 34, 0.10), 0 6px 14px rgba(16, 18, 34, 0.06);
+  // Gradients & shadows — restrained, cool-tinted
+  --grad-brand: linear-gradient(135deg, #ff1628 0%, #e00e1f 100%);
+  --grad-surface: linear-gradient(180deg, #ffffff 0%, #f8faf9 100%);
+  --shadow-sm: 0 1px 2px rgba(17, 19, 28, 0.04), 0 1px 3px rgba(17, 19, 28, 0.05);
+  --shadow-md: 0 4px 14px rgba(17, 19, 28, 0.06), 0 2px 6px rgba(17, 19, 28, 0.04);
+  --shadow-lg: 0 20px 48px rgba(17, 19, 28, 0.1), 0 8px 16px rgba(17, 19, 28, 0.05);
   --ring: 0 0 0 3px var(--accent-soft);
 
   color-scheme: light;
 }
 
 [data-theme='dark'] {
-  --bg-app: #0a0b12;
-  --bg-surface: #14151f;
-  --bg-surface-2: #181a26;
-  --bg-elevated: #1b1d2b;
-  --bg-input: #1a1c28;
-  --bg-hover: #20222f;
-  --bg-active: #272a39;
+  // Surfaces — Brand Black + darker cool grays
+  --bg-app: #0e1016;
+  --bg-surface: #16181f;
+  --bg-surface-2: #1b1e25;
+  --bg-elevated: #1f232b;
+  --bg-input: #1a1d24;
+  --bg-hover: #232730;
+  --bg-active: #2a2f38;
 
-  --text-primary: #f3f4fb;
-  --text-secondary: #a9adc7;
-  --text-muted: #6c7090;
-  --text-inverse: #0f1222;
+  --text-primary: #f5f8f6;  // Gray 1
+  --text-secondary: #a6aeb2; // Gray 5
+  --text-muted: #79848b;     // ~Gray 6/7
+  --text-inverse: #11131c;
 
-  --border: #262838;
-  --border-strong: #343748;
+  --border: #2a2e37;
+  --border-strong: #3a404a;
 
-  --accent: #8478ff;
-  --accent-hover: #9387ff;
-  --accent-soft: rgba(132, 120, 255, 0.16);
-  --accent-2: #cf6bff;
+  --accent: #ff2a3b;
+  --accent-hover: #ff4654;
+  --accent-soft: rgba(255, 42, 59, 0.18);
+  --accent-2: #84a0a6;
 
   --success: #2ecf83;
   --success-soft: rgba(46, 207, 131, 0.16);
@@ -77,8 +81,8 @@
   --warning: #ffb648;
   --info: #5ba2ff;
 
-  --grad-brand: linear-gradient(135deg, #6d5efc 0%, #a248ff 50%, #cf6bff 100%);
-  --grad-surface: linear-gradient(180deg, #181a26 0%, #14151f 100%);
+  --grad-brand: linear-gradient(135deg, #ff2a3b 0%, #e00e1f 100%);
+  --grad-surface: linear-gradient(180deg, #1b1e25 0%, #16181f 100%);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow-md: 0 6px 16px rgba(0, 0, 0, 0.45);
   --shadow-lg: 0 24px 50px rgba(0, 0, 0, 0.55), 0 8px 18px rgba(0, 0, 0, 0.4);

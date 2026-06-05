@@ -1,6 +1,7 @@
 <div class="page workspace">
   <header class="ws-hero">
-    <h1 class="ws-hero__title">What will you create today?</h1>
+    <span class="ws-hero__eyebrow">AI workplace storytelling</span>
+    <h1 class="ws-hero__title">What will you <span class="ws-hero__accent">create</span> today?</h1>
     <p class="ws-hero__sub">
       Generate images, video and campaign copy — with Edit and Compare built in. One creative
       workspace.
@@ -219,7 +220,7 @@
           @if (m.status) {
             <span class="reopened__chip">{{ m.status }}</span>
           }
-          <span class="reopened__chip">{{ m.provider }} · {{ m.model }}</span>
+          <span class="reopened__chip">{{ m.provider | providerLabel }} · {{ m.model | modelLabel }}</span>
           <span class="reopened__chip">{{ m.generationTimeMs >= 1000 ? (m.generationTimeMs / 1000 | number: '1.1-1') + 's' : m.generationTimeMs + 'ms' }}</span>
           <span class="reopened__chip">{{ m.estimatedCost | currency: 'USD' : 'symbol' : '1.4-4' }}</span>
           <span class="reopened__chip">{{ m.createdAt | date: 'MMM d, y · HH:mm' }}</span>

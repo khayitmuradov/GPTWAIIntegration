@@ -23,7 +23,7 @@
             <span class="cell-clamp" [title]="row.generatedText">{{ row.generatedText }}</span>
           </td>
           <td>
-            <app-badge [dot]="true">{{ row.provider }}</app-badge>
+            <app-badge [dot]="true">{{ row.provider | providerLabel }}</app-badge>
           </td>
           <td><code class="mono">{{ row.model }}</code></td>
           <td><app-badge [tone]="row.statusTone">{{ row.status }}</app-badge></td>

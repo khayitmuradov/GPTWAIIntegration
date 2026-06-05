@@ -64,7 +64,25 @@ builder.Services.AddHttpClient<OpenAiImageService>(client =>
     client.DefaultRequestHeaders.Authorization =
         new AuthenticationHeaderValue("Bearer", apiKey);
 });
-builder.Services.AddScoped<NanoBananaImageService>();
+builder.Services.AddHttpClient<NanoBananaImageService>(client =>
+{
+    var baseUrl = builder.Configuration["NanoBanana:BaseUrl"]
+        ?? "https://generativelanguage.googleapis.com/v1beta/";
+    if (!baseUrl.EndsWith('/'))
+    {
+        baseUrl += "/";
+    }
+    client.BaseAddress = new Uri(baseUrl);
+    client.Timeout = TimeSpan.FromMinutes(5);
+
+    var apiKey = builder.Configuration["NanoBanana:ApiKey"];
+    if (string.IsNullOrWhiteSpace(apiKey))
+    {
+        throw new InvalidOperationException("NanoBanana:ApiKey is not configured in appsettings.json");
+    }
+
+    client.DefaultRequestHeaders.Add("x-goog-api-key", apiKey);
+});
 builder.Services.AddHttpClient<OpenAiTextService>(client =>
 {
     client.BaseAddress = new Uri("https://api.openai.com/v1/");
@@ -137,39 +155,27 @@ app.MapPost("/api/images/compare", async (
         return Results.BadRequest("Prompt is required.");
     }
 
-    var sw = Stopwatch.StartNew();
+    // Run both providers in parallel; a failure in one must not sink the other.
+    var openAiTask = TryGenerateAsync(openAiService,
+        new GenerateImageRequest(ImageProvider.OpenAI, request.Prompt, request.Size, request.Quality, Model: "gpt-image-2"),
+        "OpenAI", "gpt-image-2", ct);
 
-    var openAiTask = openAiService.GenerateImageAsync(
-        new GenerateImageRequest(
-            Provider: ImageProvider.OpenAI,
-            Prompt: request.Prompt,
-            Size: request.Size,
-            Quality: request.Quality,
-            Model: "gpt-image-2"
-        ),
-        ct);
-
-    var nanoBananaTask = nanoBananaService.GenerateImageAsync(
-        new GenerateImageRequest(
-            Provider: ImageProvider.NanoBanana,
-            Prompt: request.Prompt,
-            Size: request.Size,
-            Quality: request.Quality,
-            Model: "gpt-image-2"
-        ),
-        ct);
+    var nanoBananaTask = TryGenerateAsync(nanoBananaService,
+        new GenerateImageRequest(ImageProvider.NanoBanana, request.Prompt, request.Size, request.Quality),
+        "NanoBanana", "nanobanana-v1", ct);
 
     await Task.WhenAll(openAiTask, nanoBananaTask);
-    sw.Stop();
 
-    var openAiResult = await openAiTask;
-    var nanoBananaResult = await nanoBananaTask;
+    var (openAiResult, openAiMs) = await openAiTask;
+    var (nanoBananaResult, nanoBananaMs) = await nanoBananaTask;
 
-    // Persist each provider's output as its own row (no separate comparison table).
-    await SaveImageAsync(db, openAiResult, isComparison: true, originalImageUrl: null,
-        elapsedMs: sw.ElapsedMilliseconds, size: request.Size, quality: request.Quality, ct: ct);
-    await SaveImageAsync(db, nanoBananaResult, isComparison: true, originalImageUrl: null,
-        elapsedMs: sw.ElapsedMilliseconds, size: request.Size, quality: request.Quality, ct: ct);
+    // Persist successful results sequentially (DbContext is not thread-safe).
+    if (string.IsNullOrEmpty(openAiResult.Error))
+        await SaveImageAsync(db, openAiResult, isComparison: true, originalImageUrl: null,
+            elapsedMs: openAiMs, size: request.Size, quality: request.Quality, ct: ct);
+    if (string.IsNullOrEmpty(nanoBananaResult.Error))
+        await SaveImageAsync(db, nanoBananaResult, isComparison: true, originalImageUrl: null,
+            elapsedMs: nanoBananaMs, size: request.Size, quality: request.Quality, ct: ct);
 
     var response = new CompareImagesResponse(
         Results:
@@ -258,17 +264,20 @@ app.MapPost("/api/images/edit/compare", async (
         Quality = quality
     };
 
-    var openAiTask = openAiService.EditImageAsync(BuildRequest(), ct);
-    var nanoBananaTask = nanoBananaService.EditImageAsync(BuildRequest(), ct);
+    // Run both providers in parallel; a failure in one must not sink the other.
+    var openAiTask = TryEditAsync(openAiService, BuildRequest(), "OpenAI", "gpt-image-2", ct);
+    var nanoBananaTask = TryEditAsync(nanoBananaService, BuildRequest(), "NanoBanana", "nanobanana-v1", ct);
 
     await Task.WhenAll(openAiTask, nanoBananaTask);
 
     var openAiResult = await openAiTask;
     var nanoBananaResult = await nanoBananaTask;
 
-    // Persist each provider's edit as its own row, flagged as a comparison result.
-    await SaveEditAsync(db, openAiResult, isComparison: true, size, quality, ct);
-    await SaveEditAsync(db, nanoBananaResult, isComparison: true, size, quality, ct);
+    // Persist successful edits sequentially (DbContext is not thread-safe).
+    if (string.IsNullOrEmpty(openAiResult.Error))
+        await SaveEditAsync(db, openAiResult, isComparison: true, size, quality, ct);
+    if (string.IsNullOrEmpty(nanoBananaResult.Error))
+        await SaveEditAsync(db, nanoBananaResult, isComparison: true, size, quality, ct);
 
     var response = new CompareEditResponse(
         Results:
@@ -539,9 +548,52 @@ static async Task SaveEditAsync(
     await db.SaveChangesAsync(ct);
 }
 
-// Simple per-provider cost estimate for the prototype.
+// Runs a provider generation, capturing failures as an error result (with per-provider timing).
+static async Task<(GenerateImageResponse Result, long ElapsedMs)> TryGenerateAsync(
+    IImageGenerationService service,
+    GenerateImageRequest request,
+    string provider,
+    string model,
+    CancellationToken ct)
+{
+    var sw = Stopwatch.StartNew();
+    try
+    {
+        var result = await service.GenerateImageAsync(request, ct);
+        sw.Stop();
+        return (result, sw.ElapsedMilliseconds);
+    }
+    catch (Exception ex)
+    {
+        sw.Stop();
+        return (
+            new GenerateImageResponse("", provider, model, request.Prompt, "", "", Error: ex.Message),
+            sw.ElapsedMilliseconds);
+    }
+}
+
+// Runs a provider edit, capturing failures as an error result.
+static async Task<EditImageResponse> TryEditAsync(
+    IImageGenerationService service,
+    EditImageRequest request,
+    string provider,
+    string model,
+    CancellationToken ct)
+{
+    try
+    {
+        return await service.EditImageAsync(request, ct);
+    }
+    catch (Exception ex)
+    {
+        return new EditImageResponse("", provider, model, request.Prompt, request.OriginalFileName,
+            request.OriginalImageUrl, "", "", 0, Error: ex.Message);
+    }
+}
+
+// Simple per-provider cost estimate for the prototype (per generated image).
 static decimal CostForImage(string provider) =>
-    provider.Equals("OpenAI", StringComparison.OrdinalIgnoreCase) ? 0.04m : 0m;
+    provider.Equals("NanoBanana", StringComparison.OrdinalIgnoreCase) ? 0.039m : 0.04m;
 
 // ----- Unified Social Post mapping -----
 static SocialPostItem MapImageItem(GeneratedImage x) => new(
