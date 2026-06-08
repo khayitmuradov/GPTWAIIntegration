@@ -26,7 +26,8 @@ export type IconName =
   | 'trash'
   | 'layout'
   | 'video'
-  | 'sliders';
+  | 'sliders'
+  | 'chevron-down';
 
 /**
  * Lightweight, dependency-free SVG icon set. Strokes use `currentColor` so
@@ -145,6 +146,9 @@ export type IconName =
         }
         @case ('sliders') {
           <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" />
+        }
+        @case ('chevron-down') {
+          <path d="m6 9 6 6 6-6" />
         }
       }
     </svg>

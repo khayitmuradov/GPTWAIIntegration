@@ -46,6 +46,59 @@
   gap: 4px;
 }
 
+// ---- Collapsible nav group ("Activate") ----
+.nav-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.nav-group__header {
+  display: flex;
+  align-items: center;
+  gap: $space-3;
+  width: 100%;
+  padding: $space-3 $space-3 $space-3 $space-4;
+  color: var(--text-secondary);
+  font-weight: 600;
+  font-size: 0.92rem;
+  text-align: left;
+  transition: background $dur $ease, color $dur $ease;
+
+  &:hover {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+  }
+}
+
+.nav-group__label {
+  flex: 1;
+}
+
+.nav-group__chevron {
+  color: var(--text-muted);
+  transition: transform $dur $ease-out;
+}
+
+.nav-group__header--open .nav-group__chevron {
+  transform: rotate(180deg);
+}
+
+.nav-group__items {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+
+  // Indent children under the group, with a thin guide rail.
+  padding-left: $space-4;
+  margin-left: $space-3;
+  border-left: 1px solid var(--border);
+
+  .nav__item {
+    padding-left: $space-3;
+  }
+}
+
 .nav__item {
   position: relative;
   display: flex;

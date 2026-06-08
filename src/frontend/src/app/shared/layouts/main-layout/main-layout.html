@@ -6,17 +6,35 @@
     </a>
 
     <nav class="nav">
-      @for (item of navItems; track item.path) {
-        <a
-          class="nav__item"
-          [routerLink]="item.path"
-          routerLinkActive="nav__item--active"
-          (click)="closeDrawer()"
+      <div class="nav-group">
+        <button
+          type="button"
+          class="nav-group__header"
+          [class.nav-group__header--open]="groupOpen()"
+          [attr.aria-expanded]="groupOpen()"
+          (click)="toggleGroup()"
         >
-          <app-icon [name]="item.icon" [size]="19" />
-          <span>{{ item.label }}</span>
-        </a>
-      }
+          <app-icon [name]="navGroup.icon" [size]="19" />
+          <span class="nav-group__label">{{ navGroup.label }}</span>
+          <app-icon class="nav-group__chevron" name="chevron-down" [size]="16" />
+        </button>
+
+        @if (groupOpen()) {
+          <div class="nav-group__items">
+            @for (item of navGroup.items; track item.path) {
+              <a
+                class="nav__item"
+                [routerLink]="item.path"
+                routerLinkActive="nav__item--active"
+                (click)="closeDrawer()"
+              >
+                <app-icon [name]="item.icon" [size]="19" />
+                <span>{{ item.label }}</span>
+              </a>
+            }
+          </div>
+        }
+      </div>
     </nav>
   </aside>
 

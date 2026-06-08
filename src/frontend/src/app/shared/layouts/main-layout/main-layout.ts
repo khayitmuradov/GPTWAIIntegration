@@ -9,6 +9,12 @@ interface NavItem {
   path: string;
 }
 
+interface NavGroup {
+  label: string;
+  icon: IconName;
+  items: NavItem[];
+}
+
 @Component({
   selector: 'app-main-layout',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -25,11 +31,22 @@ export class MainLayout {
   /** Mobile drawer state. */
   protected readonly drawerOpen = signal(false);
 
-  protected readonly navItems: NavItem[] = [
-    { label: 'Create Post', icon: 'sparkles', path: '/create-post' },
-    { label: 'Social Posts', icon: 'layout', path: '/social-posts' },
-    { label: 'History', icon: 'history', path: '/history' },
-  ];
+  /** "Activate" navigation group, expanded by default. */
+  protected readonly navGroup: NavGroup = {
+    label: 'Activate',
+    icon: 'bolt',
+    items: [
+      { label: 'Create Post', icon: 'sparkles', path: '/create-post' },
+      { label: 'Social Posts', icon: 'layout', path: '/social-posts' },
+      { label: 'History', icon: 'history', path: '/history' },
+    ],
+  };
+
+  protected readonly groupOpen = signal(true);
+
+  protected toggleGroup(): void {
+    this.groupOpen.update((v) => !v);
+  }
 
   protected toggleTheme(): void {
     this.themeService.toggle();
