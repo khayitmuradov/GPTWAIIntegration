@@ -14,12 +14,14 @@ $space-7: 2.5rem;
 $space-8: 3rem;
 $space-10: 4rem;
 
-// Radii — crisp, enterprise-editorial (not consumer-bubbly)
-$radius-sm: 7px;
-$radius-md: 10px;
-$radius-lg: 14px;
-$radius-xl: 18px;
-$radius-pill: 999px;
+// Radii — sharp, structured, enterprise. The GPTW system is rectangular: every
+// surface, control, badge and pill renders with square corners (radius 0).
+// Tokens are kept (rather than removed) so the whole app reskins from one place.
+$radius-sm: 0;
+$radius-md: 0;
+$radius-lg: 0;
+$radius-xl: 0;
+$radius-pill: 0;
 
 // Typography
 // Century Gothic is the GPTW brand-aligned geometric sans and the single typeface

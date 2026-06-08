@@ -38,13 +38,14 @@
   @include clamp-lines(5);
 }
 
-// Light-gray caption strip under each card — prompt + model.
+// Grey caption strip under each card — prompt + model. Uses a stronger grey so it
+// reads as a distinct footer against the page/app background.
 .card__caption {
   display: flex;
   flex-direction: column;
   gap: 3px;
   padding: $space-3 $space-4;
-  background: var(--bg-surface-2);
+  background: var(--bg-active);
   border-top: 1px solid var(--border);
   min-width: 0;
 }
@@ -76,7 +77,6 @@
   flex-shrink: 0;
   width: 8px;
   height: 8px;
-  border-radius: 50%;
   background: var(--warning);
 
   &--gpt {

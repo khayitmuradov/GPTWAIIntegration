@@ -345,7 +345,6 @@
 .ratio-glyph {
   display: block;
   border: 2px solid currentColor;
-  border-radius: 3px;
   opacity: 0.9;
 }
 
@@ -525,7 +524,6 @@
     place-items: center;
     width: 46px;
     height: 46px;
-    border-radius: 50%;
     background: var(--bg-surface);
     border: 1px solid var(--border);
     box-shadow: var(--shadow-md);
