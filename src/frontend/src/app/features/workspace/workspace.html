@@ -61,7 +61,7 @@
                 [attr.aria-pressed]="isEdit()"
                 (click)="toggleEdit()"
               >
-                <app-icon name="edit" [size]="15" /> Edit Image
+                <app-icon name="edit" [size]="15" /> {{ isVideo() ? 'Edit Video' : 'Edit Image' }}
               </button>
             }
 
@@ -149,12 +149,25 @@
 
                     <div class="pop-section">
                       <p class="pop-label">Aspect ratio</p>
+                      @if (isVideoEdit()) {
+                        <button
+                          type="button"
+                          class="pop-toggle"
+                          [class.active]="preserveRatio()"
+                          (mousedown)="$event.preventDefault()"
+                          (click)="preserveRatio.set(!preserveRatio())"
+                        >
+                          <span>Preserve original ratio</span>
+                          <span class="pop-toggle__state">{{ preserveRatio() ? 'On' : 'Off' }}</span>
+                        </button>
+                      }
                       <div class="pills">
                         @for (a of videoAspects; track a) {
                           <button
                             type="button"
                             class="pill"
-                            [class.active]="videoAspect() === a"
+                            [class.active]="!preserveOnForEdit() && videoAspect() === a"
+                            [disabled]="preserveOnForEdit()"
                             (mousedown)="$event.preventDefault()"
                             (click)="videoAspect.set(a)"
                           >
@@ -277,6 +290,23 @@
             </app-button>
           }
         </div>
+
+        @if (isVideo() && isCompare()) {
+          <div class="compare-note">
+            <app-icon name="compare" [size]="14" />
+            Compare mode — outputs will render side-by-side (coming soon).
+          </div>
+        }
+
+        @if (isVideoEdit()) {
+          <app-video-upload
+            class="composer__video-upload"
+            [file]="videoFile()"
+            [detectedAspect]="videoDetectedAspect()"
+            (picked)="onVideoSelected($event)"
+            (cleared)="clearVideoFile()"
+          />
+        }
       </div>
     </div>
   </form>

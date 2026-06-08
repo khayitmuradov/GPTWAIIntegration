@@ -45,10 +45,17 @@ export class WorkspaceStore {
   readonly videoAspect = signal('16:9');
   readonly videoQuality = signal('medium');
   readonly videoDuration = signal(4);
+  /** Video edit: keep the source video's ratio (disables manual aspect selection). */
+  readonly preserveRatio = signal(true);
 
   // Upload (image edit)
   readonly file = signal<File | null>(null);
   readonly previewUrl = signal<string | null>(null);
+
+  // Upload (video edit) — source video kept client-side only.
+  readonly videoFile = signal<File | null>(null);
+  /** Aspect ratio detected from the uploaded video (populated from the backend later). */
+  readonly videoDetectedAspect = signal<string | null>(null);
 
   // Per-flow results
   readonly imageResult = signal<GenerateImageResponse | null>(null);

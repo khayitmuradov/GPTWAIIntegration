@@ -1,0 +1,32 @@
+@if (file(); as f) {
+  <div class="vupload__file">
+    <span class="vupload__icon"><app-icon name="video" [size]="18" /></span>
+    <div class="vupload__info">
+      <span class="vupload__name" [title]="f.name">{{ f.name }}</span>
+      <span class="vupload__meta">
+        {{ sizeLabel(f) }}
+        @if (detectedAspect(); as ar) { · Detected {{ ar }} }
+      </span>
+    </div>
+    <div class="vupload__actions">
+      <button type="button" class="vupload__btn" (click)="openPicker()">Replace</button>
+      <button type="button" class="vupload__btn vupload__btn--danger" (click)="remove()">Remove</button>
+    </div>
+  </div>
+} @else {
+  <button
+    type="button"
+    class="vupload__zone"
+    [class.dragover]="dragOver()"
+    (click)="openPicker()"
+    (dragover)="onDragOver($event)"
+    (dragleave)="onDragLeave($event)"
+    (drop)="onDrop($event)"
+  >
+    <span class="vupload__zone-icon"><app-icon name="upload" [size]="22" /></span>
+    <span class="vupload__zone-title">Drag &amp; drop a video, or click to upload</span>
+    <span class="vupload__zone-hint">MP4, MOV or WEBM · Max 100 MB</span>
+  </button>
+}
+
+<input #fileInput type="file" [accept]="accept()" (change)="onSelected($event)" hidden />

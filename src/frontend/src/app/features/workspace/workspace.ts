@@ -37,6 +37,7 @@ import { Spinner } from '../../shared/ui/spinner/spinner';
 import { EmptyState } from '../../shared/ui/empty-state/empty-state';
 import { ImageResultCard } from './image-result-card/image-result-card';
 import { ComparisonCard } from './comparison-card/comparison-card';
+import { VideoUpload } from './video-upload/video-upload';
 
 /** Discriminator for which result view to render. */
 type ResultMode = 'image' | 'compare' | 'edit' | 'edit-compare' | 'text' | 'video';
@@ -67,6 +68,7 @@ const MAX_FILE_BYTES = 10 * 1024 * 1024;
     EmptyState,
     ImageResultCard,
     ComparisonCard,
+    VideoUpload,
   ],
   templateUrl: './workspace.html',
   styleUrl: './workspace.scss',
@@ -108,6 +110,9 @@ export class Workspace {
   protected readonly videoAspect = this.store.videoAspect;
   protected readonly videoQuality = this.store.videoQuality;
   protected readonly videoDuration = this.store.videoDuration;
+  protected readonly preserveRatio = this.store.preserveRatio;
+  protected readonly videoFile = this.store.videoFile;
+  protected readonly videoDetectedAspect = this.store.videoDetectedAspect;
   protected readonly file = this.store.file;
   protected readonly previewUrl = this.store.previewUrl;
   protected readonly imageResult = this.store.imageResult;
@@ -145,10 +150,10 @@ export class Workspace {
   protected readonly isEdit = computed(() => this.action() === 'edit');
   protected readonly isCompare = computed(() => this.mode() === 'compare');
 
-  /** "Edit Image" toggle — image only (off = generate, on = edit). */
-  protected readonly showEditToggle = computed(() => this.isImage());
-  /** Compare toggle — image only (Compare runs across image providers). */
-  protected readonly showModeSwitch = computed(() => this.isImage());
+  /** Edit toggle — image ("Edit Image") and video ("Edit Video"). */
+  protected readonly showEditToggle = computed(() => this.isImage() || this.isVideo());
+  /** Compare toggle — image and video. */
+  protected readonly showModeSwitch = computed(() => this.isImage() || this.isVideo());
   /** Settings popover applies to image (model/size/quality) and video (model/aspect/quality/duration). */
   protected readonly showSettings = computed(() => this.isImage() || this.isVideo());
   /** Model is a Single-mode concept (Compare uses every provider). */
@@ -156,9 +161,15 @@ export class Workspace {
   protected readonly showUpload = computed(() => this.isImage() && this.isEdit());
   protected readonly showGenerate = computed(() => this.isImage() || this.isText() || this.isVideo());
 
+  /** Video-to-video edit mode. */
+  protected readonly isVideoEdit = computed(() => this.isVideo() && this.isEdit());
+  /** Aspect selection is locked while preserving the source video's ratio. */
+  protected readonly preserveOnForEdit = computed(() => this.isVideoEdit() && this.preserveRatio());
+
   protected readonly canGenerate = computed(() => {
     if (this.prompt().trim().length === 0) return false;
     if (this.isImage() && this.isEdit() && !this.file()) return false;
+    if (this.isVideoEdit() && !this.videoFile()) return false;
     return true;
   });
 
@@ -167,7 +178,9 @@ export class Workspace {
       return 'Describe your campaign brief — e.g. We are among the best workplaces in Asia';
     }
     if (this.isVideo()) {
-      return 'Describe the video you want to create…';
+      return this.isEdit()
+        ? 'Describe how to transform your video — e.g. Add cinematic color grading and slow motion'
+        : 'Describe the video you want to create…';
     }
     if (this.isEdit()) {
       return 'Describe how to transform the uploaded image — e.g. Add an award badge and brand colors';
@@ -185,12 +198,8 @@ export class Workspace {
   );
   protected readonly settingsSummary = computed(() => {
     if (this.isVideo()) {
-      return [
-        this.videoModel(),
-        this.videoAspect(),
-        this.videoQuality(),
-        `${this.videoDuration()}s`,
-      ].join(' · ');
+      const aspect = this.preserveOnForEdit() ? 'Original' : this.videoAspect();
+      return [this.videoModel(), aspect, this.videoQuality(), `${this.videoDuration()}s`].join(' · ');
     }
     const parts: string[] = [];
     if (!this.isCompare()) parts.push(this.providerModel());
@@ -290,9 +299,7 @@ export class Workspace {
   // ----- Selection handlers -----
   protected setContentType(type: ContentType): void {
     this.contentType.set(type);
-    // Reset to a predictable action/mode for the new type.
-    this.action.set('generate');
-    this.mode.set('single');
+    // Preserve action/mode and uploaded files across switches; just clear transient UI.
     this.settingsOpen.set(false);
     this.error.set(null);
     this.meta.set(null);
@@ -345,12 +352,18 @@ export class Workspace {
     const prompt = this.prompt().trim();
     if (!this.canGenerate() || this.loading()) return;
 
+    // Video edit / compare: frontend-only — prepare the FormData payload and log it (no request yet).
+    if (this.isVideo() && (this.isEdit() || this.isCompare())) {
+      this.prepareVideoPayload(prompt);
+      return;
+    }
+
     this.loading.set(true);
     this.error.set(null);
     this.meta.set(null);
 
     if (this.isVideo()) {
-      this.runVideo(prompt);
+      this.runVideo(prompt); // text-to-video (real backend call)
       return;
     }
 
@@ -417,6 +430,66 @@ export class Workspace {
       error: () =>
         this.fail('Video generation failed. Check the backend and try again — it can take a minute.'),
     });
+  }
+
+  // ----- Video edit (frontend-only payload prep) -----
+  protected onVideoSelected(file: File): void {
+    const okType =
+      ['video/mp4', 'video/quicktime', 'video/webm'].includes(file.type) ||
+      /\.(mp4|mov|webm)$/i.test(file.name);
+    if (!okType) {
+      this.toast.error('Unsupported file', 'Use an MP4, MOV or WEBM video.');
+      return;
+    }
+    if (file.size > 100 * 1024 * 1024) {
+      this.toast.error('File too large', 'Maximum video size is 100 MB.');
+      return;
+    }
+    this.videoFile.set(file);
+    this.videoDetectedAspect.set(null); // detected from the backend once wired up
+  }
+
+  protected clearVideoFile(): void {
+    this.videoFile.set(null);
+    this.videoDetectedAspect.set(null);
+  }
+
+  /** Builds the future POST /api/videos/edit FormData and logs it — does NOT send yet. */
+  private prepareVideoPayload(prompt: string): void {
+    const file = this.videoFile();
+    const preserve = this.isEdit() && this.preserveRatio();
+    const aspectRatio = preserve ? null : this.videoAspect();
+
+    const payload = {
+      prompt,
+      model: this.videoModel(),
+      quality: this.videoQuality(),
+      durationSeconds: this.videoDuration(),
+      aspectRatio,
+      preserveOriginalRatio: preserve,
+      compare: this.isCompare(),
+      file: file ? { name: file.name, type: file.type, size: file.size } : null,
+    };
+
+    // Prepare the multipart body the backend expects (for future integration).
+    const formData = new FormData();
+    if (file) formData.append('sourceVideo', file, file.name);
+    formData.append('prompt', prompt);
+    formData.append('model', this.videoModel());
+    formData.append('quality', this.videoQuality());
+    formData.append('durationSeconds', String(this.videoDuration()));
+    if (aspectRatio) formData.append('aspectRatio', aspectRatio);
+
+    console.log('Video edit payload (frontend-only, not sent):', payload);
+    console.log(
+      'Video edit FormData entries:',
+      [...formData.entries()].map(([k, v]) => [k, v instanceof File ? `File(${v.name})` : v]),
+    );
+
+    this.toast.info(
+      this.isCompare() ? 'Video compare payload prepared' : 'Video edit payload prepared',
+      'Logged to console — backend wiring comes next.',
+    );
   }
 
   private runEditSingle(prompt: string): void {

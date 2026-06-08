@@ -1,0 +1,111 @@
+@use 'variables' as *;
+
+:host {
+  display: block;
+}
+
+// ---- Empty state: drag & drop / click zone ----
+.vupload__zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  padding: $space-4;
+  border: 1.5px dashed var(--border-strong);
+  background: var(--bg-surface-2);
+  color: var(--text-secondary);
+  text-align: center;
+  transition: background $dur $ease, border-color $dur $ease, color $dur $ease;
+
+  &:hover,
+  &.dragover {
+    border-color: var(--accent);
+    color: var(--text-primary);
+    background: var(--bg-hover);
+  }
+}
+
+.vupload__zone-icon {
+  display: inline-flex;
+  color: var(--accent);
+}
+
+.vupload__zone-title {
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.vupload__zone-hint {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+// ---- Filled state: selected file ----
+.vupload__file {
+  display: flex;
+  align-items: center;
+  gap: $space-3;
+  padding: $space-2 $space-3;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface-2);
+}
+
+.vupload__icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.vupload__info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.vupload__name {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vupload__meta {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.vupload__actions {
+  display: inline-flex;
+  gap: $space-2;
+  flex-shrink: 0;
+}
+
+.vupload__btn {
+  padding: 5px $space-3;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+  font-weight: 600;
+  transition: background $dur $ease, color $dur $ease, border-color $dur $ease;
+
+  &:hover {
+    color: var(--text-primary);
+    border-color: var(--accent);
+  }
+
+  &--danger:hover {
+    color: var(--danger);
+    border-color: var(--danger);
+  }
+}

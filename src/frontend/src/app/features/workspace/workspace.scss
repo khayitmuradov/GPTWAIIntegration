@@ -302,6 +302,69 @@
   }
 }
 
+.pill:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+
+  &:hover {
+    color: var(--text-secondary);
+    border-color: var(--border-strong);
+  }
+}
+
+// Preserve-ratio on/off row inside the popover.
+.pop-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $space-3;
+  width: 100%;
+  padding: 7px $space-3;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface-2);
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  transition: background $dur $ease, color $dur $ease, border-color $dur $ease;
+
+  &:hover {
+    color: var(--text-primary);
+    border-color: var(--accent);
+  }
+
+  &.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+}
+
+.pop-toggle__state {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+// Video edit: upload area + compare indicator (sit below the toolbar row).
+.composer__video-upload {
+  display: block;
+  margin-top: $space-3;
+}
+
+.compare-note {
+  display: flex;
+  align-items: center;
+  gap: $space-2;
+  margin-top: $space-3;
+  padding: $space-2 $space-3;
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
 // Size tiles — aspect-ratio glyph + platform name + target dimensions.
 .size-tiles {
   display: grid;
