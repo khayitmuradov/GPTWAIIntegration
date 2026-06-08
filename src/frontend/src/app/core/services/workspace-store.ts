@@ -5,6 +5,7 @@ import {
   ImageProvider,
   SIZE_PRESETS,
 } from '../models/image.models';
+import { GenerateVideoResponse } from '../models/video.models';
 import { GenerationRecord, TextRecord } from '../models/history.models';
 
 export type ContentType = 'image' | 'video' | 'text';
@@ -38,6 +39,13 @@ export class WorkspaceStore {
   readonly sizeId = signal('story');
   readonly quality = signal('low');
 
+  // Video settings (preserved across navigation/mode switches).
+  // Sora renders 4/8/12-second clips, so those are the supported durations.
+  readonly videoModel = signal('sora-2');
+  readonly videoAspect = signal('16:9');
+  readonly videoQuality = signal('medium');
+  readonly videoDuration = signal(4);
+
   // Upload (image edit)
   readonly file = signal<File | null>(null);
   readonly previewUrl = signal<string | null>(null);
@@ -48,6 +56,7 @@ export class WorkspaceStore {
   readonly textResult = signal<string | null>(null);
   readonly editResult = signal<EditImageResponse | null>(null);
   readonly editCompareResults = signal<EditImageResponse[]>([]);
+  readonly videoResult = signal<GenerateVideoResponse | null>(null);
 
   /** Metadata for a reopened-from-history generation (null for fresh work). */
   readonly meta = signal<ReopenMeta | null>(null);
@@ -59,6 +68,7 @@ export class WorkspaceStore {
     this.textResult.set(null);
     this.editResult.set(null);
     this.editCompareResults.set([]);
+    this.videoResult.set(null);
   }
 
   /** Reopen an image (generate or edit) history record into the workspace. */

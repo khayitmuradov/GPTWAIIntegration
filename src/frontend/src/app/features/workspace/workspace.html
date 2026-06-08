@@ -129,66 +129,136 @@
                 (overlayOutsideClick)="onSettingsOutsideClick($event)"
               >
                 <div class="popover">
-                  @if (showModelInPopover()) {
+                  @if (isVideo()) {
                     <div class="pop-section">
                       <p class="pop-label">Model</p>
                       <div class="pills">
-                        @for (p of providers; track p.id) {
+                        @for (m of videoModels; track m) {
                           <button
                             type="button"
                             class="pill"
-                            [class.active]="provider() === p.id"
+                            [class.active]="videoModel() === m"
                             (mousedown)="$event.preventDefault()"
-                            (click)="provider.set(p.id)"
+                            (click)="videoModel.set(m)"
                           >
-                            {{ p.model }}
+                            {{ m }}
+                          </button>
+                        }
+                      </div>
+                    </div>
+
+                    <div class="pop-section">
+                      <p class="pop-label">Aspect ratio</p>
+                      <div class="pills">
+                        @for (a of videoAspects; track a) {
+                          <button
+                            type="button"
+                            class="pill"
+                            [class.active]="videoAspect() === a"
+                            (mousedown)="$event.preventDefault()"
+                            (click)="videoAspect.set(a)"
+                          >
+                            {{ a }}
+                          </button>
+                        }
+                      </div>
+                    </div>
+
+                    <div class="pop-section">
+                      <p class="pop-label">Quality</p>
+                      <div class="pills">
+                        @for (q of videoQualities; track q) {
+                          <button
+                            type="button"
+                            class="pill"
+                            [class.active]="videoQuality() === q"
+                            (mousedown)="$event.preventDefault()"
+                            (click)="videoQuality.set(q)"
+                          >
+                            {{ q }}
+                          </button>
+                        }
+                      </div>
+                    </div>
+
+                    <div class="pop-section">
+                      <p class="pop-label">Duration</p>
+                      <div class="pills">
+                        @for (d of videoDurations; track d) {
+                          <button
+                            type="button"
+                            class="pill"
+                            [class.active]="videoDuration() === d"
+                            (mousedown)="$event.preventDefault()"
+                            (click)="videoDuration.set(d)"
+                          >
+                            {{ d }} seconds
+                          </button>
+                        }
+                      </div>
+                    </div>
+                  } @else {
+                    @if (showModelInPopover()) {
+                      <div class="pop-section">
+                        <p class="pop-label">Model</p>
+                        <div class="pills">
+                          @for (p of providers; track p.id) {
+                            <button
+                              type="button"
+                              class="pill"
+                              [class.active]="provider() === p.id"
+                              (mousedown)="$event.preventDefault()"
+                              (click)="provider.set(p.id)"
+                            >
+                              {{ p.model }}
+                            </button>
+                          }
+                        </div>
+                      </div>
+                    }
+
+                    <div class="pop-section">
+                      <p class="pop-label">Size</p>
+                      <div class="size-tiles">
+                        @for (opt of sizes; track opt.id) {
+                          <button
+                            type="button"
+                            class="size-tile"
+                            [class.active]="sizeId() === opt.id"
+                            (mousedown)="$event.preventDefault()"
+                            (click)="sizeId.set(opt.id)"
+                          >
+                            <span class="ratio-box">
+                              <span
+                                class="ratio-glyph"
+                                [style.width.px]="opt.glyphW"
+                                [style.height.px]="opt.glyphH"
+                              ></span>
+                            </span>
+                            <span class="size-tile__label">{{ opt.label }}</span>
+                            <span class="size-tile__dim">{{ opt.hint }}</span>
+                          </button>
+                        }
+                      </div>
+                    </div>
+
+                    <div class="pop-section">
+                      <p class="pop-label">Quality</p>
+                      <div class="pills">
+                        @for (opt of qualities; track opt.value) {
+                          <button
+                            type="button"
+                            class="pill"
+                            [class.active]="quality() === opt.value"
+                            (mousedown)="$event.preventDefault()"
+                            (click)="quality.set(opt.value)"
+                          >
+                            {{ opt.label }}
                           </button>
                         }
                       </div>
                     </div>
                   }
-
-                  <div class="pop-section">
-                    <p class="pop-label">Size</p>
-                    <div class="size-tiles">
-                      @for (opt of sizes; track opt.id) {
-                        <button
-                          type="button"
-                          class="size-tile"
-                          [class.active]="sizeId() === opt.id"
-                          (mousedown)="$event.preventDefault()"
-                          (click)="sizeId.set(opt.id)"
-                        >
-                          <span class="ratio-box">
-                            <span
-                              class="ratio-glyph"
-                              [style.width.px]="opt.glyphW"
-                              [style.height.px]="opt.glyphH"
-                            ></span>
-                          </span>
-                          <span class="size-tile__label">{{ opt.label }}</span>
-                          <span class="size-tile__dim">{{ opt.hint }}</span>
-                        </button>
-                      }
-                    </div>
-                  </div>
-
-                  <div class="pop-section">
-                    <p class="pop-label">Quality</p>
-                    <div class="pills">
-                      @for (opt of qualities; track opt.value) {
-                        <button
-                          type="button"
-                          class="pill"
-                          [class.active]="quality() === opt.value"
-                          (mousedown)="$event.preventDefault()"
-                          (click)="quality.set(opt.value)"
-                        >
-                          {{ opt.label }}
-                        </button>
-                      }
-                    </div>
-                  </div>
                 </div>
               </ng-template>
             }
@@ -227,13 +297,7 @@
         </div>
       }
 
-      @if (resultMode() === 'video') {
-        <app-empty-state
-          icon="video"
-          title="Video generation coming soon"
-          message="Video Generate & Edit (with Single and Compare modes) are on the roadmap — the workflow is ready, the engine is not wired up yet."
-        />
-      } @else if (loading()) {
+      @if (loading()) {
         <div class="state">
           <app-spinner [size]="32" />
           <p class="state__title">
@@ -242,6 +306,7 @@
               @case ('edit-compare') { Editing across providers… }
               @case ('text') { Writing your copy… }
               @case ('edit') { Applying your edit… }
+              @case ('video') { Generating your video… this can take a minute. }
               @default { Generating your visual… }
             }
           </p>
@@ -300,6 +365,28 @@
                 icon="text"
                 title="No copy yet"
                 message="Enter a brief and generate a polished workplace slogan in large type."
+              />
+            }
+          }
+          @case ('video') {
+            @if (videoResult(); as vid) {
+              <figure class="video-result">
+                <video [src]="videoUrl()" controls playsinline preload="metadata"></video>
+                <figcaption>
+                  <span class="video-result__meta">
+                    <app-icon name="video" [size]="14" />
+                    {{ vid.model }} · {{ vid.aspectRatio }} · {{ vid.durationSeconds }}s
+                  </span>
+                  <app-button variant="secondary" size="sm" (click)="downloadVideo()">
+                    <app-icon name="download" [size]="15" /> Download
+                  </app-button>
+                </figcaption>
+              </figure>
+            } @else {
+              <app-empty-state
+                icon="video"
+                title="No video yet"
+                message="Describe a scene, choose your settings, and hit Generate — your video appears here. Sora renders can take a minute."
               />
             }
           }

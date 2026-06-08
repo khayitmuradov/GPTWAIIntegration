@@ -11,6 +11,7 @@ public sealed class AppDbContext : DbContext
 
     public DbSet<GeneratedImage> GeneratedImages => Set<GeneratedImage>();
     public DbSet<GeneratedText> GeneratedTexts => Set<GeneratedText>();
+    public DbSet<GeneratedVideo> GeneratedVideos => Set<GeneratedVideo>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -24,6 +25,13 @@ public sealed class AppDbContext : DbContext
         modelBuilder.Entity<GeneratedText>(e =>
         {
             e.ToTable("generated_texts");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.EstimatedCost).HasColumnType("numeric(10,4)");
+        });
+
+        modelBuilder.Entity<GeneratedVideo>(e =>
+        {
+            e.ToTable("generated_videos");
             e.HasKey(x => x.Id);
             e.Property(x => x.EstimatedCost).HasColumnType("numeric(10,4)");
         });

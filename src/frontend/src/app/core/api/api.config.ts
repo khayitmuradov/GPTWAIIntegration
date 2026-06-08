@@ -10,6 +10,8 @@ export const ENDPOINTS = {
   imageHistory: `${environment.apiBaseUrl}/api/images/history`,
   textHistory: `${environment.apiBaseUrl}/api/texts/history`,
   textGenerate: `${environment.apiBaseUrl}/api/text/generate`,
+  videoGenerate: `${environment.apiBaseUrl}/api/videos/generate`,
+  videoHistory: `${environment.apiBaseUrl}/api/videos/history`,
   socialPosts: `${environment.apiBaseUrl}/api/social-posts`,
 } as const;
 

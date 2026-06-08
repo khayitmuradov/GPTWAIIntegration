@@ -14,6 +14,7 @@ import { FormsModule } from '@angular/forms';
 import { ConnectedPosition, OverlayModule } from '@angular/cdk/overlay';
 import { ImageApiService } from '../../core/api/image-api.service';
 import { TextApiService } from '../../core/api/text-api.service';
+import { VideoApiService } from '../../core/api/video-api.service';
 import { PROVIDER_CONFIG, PROVIDER_LIST } from '../../core/api/api.config';
 import {
   EditImageResponse,
@@ -22,7 +23,7 @@ import {
   QUALITY_OPTIONS,
   SIZE_PRESETS,
 } from '../../core/models/image.models';
-import { copyToClipboard } from '../../core/services/media.util';
+import { copyToClipboard, downloadImage, resolveImageUrl } from '../../core/services/media.util';
 import { ToastService } from '../../core/services/toast.service';
 import {
   ActionType,
@@ -73,6 +74,7 @@ const MAX_FILE_BYTES = 10 * 1024 * 1024;
 export class Workspace {
   private readonly imageApi = inject(ImageApiService);
   private readonly textApi = inject(TextApiService);
+  private readonly videoApi = inject(VideoApiService);
   private readonly toast = inject(ToastService);
   private readonly store = inject(WorkspaceStore);
 
@@ -87,6 +89,13 @@ export class Workspace {
     { id: 'text', label: 'Text', icon: 'text' },
   ];
 
+  // ----- Video option sets -----
+  protected readonly videoModels = ['sora-2'];
+  protected readonly videoAspects = ['16:9', '9:16', '1:1'];
+  protected readonly videoQualities = ['low', 'medium', 'high'];
+  // Sora generates 4/8/12-second clips (it does not support 6/10).
+  protected readonly videoDurations = [4, 8, 12];
+
   // ----- Persistable workspace state (lives in the memory-only store) -----
   protected readonly contentType = this.store.contentType;
   protected readonly action = this.store.action;
@@ -95,6 +104,10 @@ export class Workspace {
   protected readonly provider = this.store.provider;
   protected readonly sizeId = this.store.sizeId;
   protected readonly quality = this.store.quality;
+  protected readonly videoModel = this.store.videoModel;
+  protected readonly videoAspect = this.store.videoAspect;
+  protected readonly videoQuality = this.store.videoQuality;
+  protected readonly videoDuration = this.store.videoDuration;
   protected readonly file = this.store.file;
   protected readonly previewUrl = this.store.previewUrl;
   protected readonly imageResult = this.store.imageResult;
@@ -102,7 +115,11 @@ export class Workspace {
   protected readonly textResult = this.store.textResult;
   protected readonly editResult = this.store.editResult;
   protected readonly editCompareResults = this.store.editCompareResults;
+  protected readonly videoResult = this.store.videoResult;
   protected readonly meta = this.store.meta;
+
+  /** Backend-origin URL for the generated video file. */
+  protected readonly videoUrl = computed(() => resolveImageUrl(this.videoResult()?.publicUrl));
 
   /** Actual gpt-image size sent to the API for the selected preset. */
   protected readonly sizeValue = computed(
@@ -130,18 +147,16 @@ export class Workspace {
 
   /** "Edit Image" toggle — image only (off = generate, on = edit). */
   protected readonly showEditToggle = computed(() => this.isImage());
-  /** Compare toggle — available for media types (Video keeps the architecture). */
-  protected readonly showModeSwitch = computed(() => this.isImage() || this.isVideo());
-  /** Settings popover (model/size/quality) applies to image flows. */
-  protected readonly showSettings = computed(() => this.isImage());
+  /** Compare toggle — image only (Compare runs across image providers). */
+  protected readonly showModeSwitch = computed(() => this.isImage());
+  /** Settings popover applies to image (model/size/quality) and video (model/aspect/quality/duration). */
+  protected readonly showSettings = computed(() => this.isImage() || this.isVideo());
   /** Model is a Single-mode concept (Compare uses every provider). */
   protected readonly showModelInPopover = computed(() => this.isImage() && this.mode() === 'single');
   protected readonly showUpload = computed(() => this.isImage() && this.isEdit());
-  /** Real action button (Video is a placeholder for now). */
-  protected readonly showGenerate = computed(() => this.isImage() || this.isText());
+  protected readonly showGenerate = computed(() => this.isImage() || this.isText() || this.isVideo());
 
   protected readonly canGenerate = computed(() => {
-    if (this.isVideo()) return false;
     if (this.prompt().trim().length === 0) return false;
     if (this.isImage() && this.isEdit() && !this.file()) return false;
     return true;
@@ -169,6 +184,14 @@ export class Workspace {
     () => this.qualities.find((o) => o.value === this.quality())?.label ?? this.quality(),
   );
   protected readonly settingsSummary = computed(() => {
+    if (this.isVideo()) {
+      return [
+        this.videoModel(),
+        this.videoAspect(),
+        this.videoQuality(),
+        `${this.videoDuration()}s`,
+      ].join(' · ');
+    }
     const parts: string[] = [];
     if (!this.isCompare()) parts.push(this.providerModel());
     parts.push(this.sizeLabel(), this.qualityLabel());
@@ -196,7 +219,8 @@ export class Workspace {
       this.compareResults().length > 0 ||
       !!this.textResult() ||
       !!this.editResult() ||
-      this.editCompareResults().length > 0,
+      this.editCompareResults().length > 0 ||
+      !!this.videoResult(),
   );
 
   /** Results stay visible whenever there's content/activity — not just on focus. */
@@ -325,6 +349,11 @@ export class Workspace {
     this.error.set(null);
     this.meta.set(null);
 
+    if (this.isVideo()) {
+      this.runVideo(prompt);
+      return;
+    }
+
     if (this.isText()) {
       this.runText(prompt);
       return;
@@ -367,6 +396,26 @@ export class Workspace {
         this.loading.set(false);
       },
       error: () => this.fail('Text generation failed. Check the backend and try again.'),
+    });
+  }
+
+  private runVideo(prompt: string): void {
+    const payload = {
+      prompt,
+      model: this.videoModel(),
+      aspectRatio: this.videoAspect(),
+      quality: this.videoQuality(),
+      durationSeconds: this.videoDuration(),
+    };
+    console.log('Video generation payload:', payload);
+
+    this.videoApi.generate(payload).subscribe({
+      next: (res) => {
+        this.videoResult.set(res);
+        this.loading.set(false);
+      },
+      error: () =>
+        this.fail('Video generation failed. Check the backend and try again — it can take a minute.'),
     });
   }
 
@@ -416,6 +465,12 @@ export class Workspace {
     if (!text) return;
     const ok = await copyToClipboard(text);
     ok ? this.toast.success('Copied to clipboard') : this.toast.error('Copy failed');
+  }
+
+  protected async downloadVideo(): Promise<void> {
+    const v = this.videoResult();
+    if (!v) return;
+    await downloadImage(v.publicUrl, v.fileName);
   }
 
   private toCard(e: EditImageResponse): GenerateImageResponse {

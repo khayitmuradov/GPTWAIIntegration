@@ -636,6 +636,40 @@
   }
 }
 
+// Generated-video result (player + meta/download row)
+.video-result {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: $space-3;
+
+  video {
+    display: block;
+    width: 100%;
+    max-height: 70vh;
+    background: #000;
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-md);
+  }
+
+  figcaption {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: $space-3;
+    flex-wrap: wrap;
+  }
+}
+
+.video-result__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
 @include down($bp-sm) {
   // On phones the settings summary can take the remaining width; toolbar wraps cleanly.
   .settings__btn {

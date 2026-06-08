@@ -100,6 +100,24 @@ builder.Services.AddHttpClient<OpenAiTextService>(client =>
         new AuthenticationHeaderValue("Bearer", apiKey);
 });
 
+builder.Services.AddHttpClient<OpenAiVideoService>(client =>
+{
+    client.BaseAddress = new Uri("https://api.openai.com/v1/");
+    // Video jobs are slow + we poll inline; allow a generous ceiling.
+    client.Timeout = TimeSpan.FromMinutes(15);
+
+    var apiKey = builder.Configuration["OpenAI:ApiKeyVideo"];
+
+    if (string.IsNullOrWhiteSpace(apiKey))
+    {
+        throw new InvalidOperationException(
+            "OpenAI:ApiKeyVideo is not configured in appsettings.json");
+    }
+
+    client.DefaultRequestHeaders.Authorization =
+        new AuthenticationHeaderValue("Bearer", apiKey);
+});
+
 var app = builder.Build();
 
 app.UseSwagger();
@@ -323,6 +341,25 @@ app.MapPost("/api/text/generate", async (
         GeneratedText: generatedText));
 });
 
+// ---------------- Video generation (OpenAI Sora) ----------------
+app.MapPost("/api/videos/generate", async (
+    GenerateVideoRequest request,
+    OpenAiVideoService videoService,
+    AppDbContext db,
+    CancellationToken ct) =>
+{
+    if (string.IsNullOrWhiteSpace(request.Prompt))
+        return Results.BadRequest("Prompt is required.");
+
+    var sw = Stopwatch.StartNew();
+    var result = await videoService.GenerateVideoAsync(request, ct);
+    sw.Stop();
+
+    await SaveVideoAsync(db, result, elapsedMs: sw.ElapsedMilliseconds, ct: ct);
+
+    return Results.Ok(result);
+});
+
 // ---------------- Status workflow ----------------
 app.MapPatch("/api/images/{id:guid}/status", async (
     Guid id,
@@ -360,6 +397,29 @@ app.MapPatch("/api/texts/{id:guid}/status", async (
     }
 
     var entity = await db.GeneratedTexts.FindAsync([id], ct);
+    if (entity is null)
+        return Results.NotFound();
+
+    entity.Status = status;
+    entity.UpdatedAt = DateTime.UtcNow;
+    await db.SaveChangesAsync(ct);
+
+    return Results.Ok(entity);
+});
+
+app.MapPatch("/api/videos/{id:guid}/status", async (
+    Guid id,
+    UpdateStatusRequest request,
+    AppDbContext db,
+    CancellationToken ct) =>
+{
+    if (!Enum.TryParse<ContentStatus>(request.Status, ignoreCase: true, out var status)
+        || !Enum.IsDefined(status))
+    {
+        return Results.BadRequest($"Invalid status '{request.Status}'.");
+    }
+
+    var entity = await db.GeneratedVideos.FindAsync([id], ct);
     if (entity is null)
         return Results.NotFound();
 
@@ -409,6 +469,30 @@ app.MapGet("/api/texts/history", async (AppDbContext db, CancellationToken ct) =
             generatedText = x.GeneratedTextValue,
             provider = x.Provider,
             model = x.Model,
+            generationTimeMs = x.GenerationTimeMs,
+            estimatedCost = x.EstimatedCost,
+            status = x.Status.ToString(),
+            createdAt = x.CreatedAt,
+            updatedAt = x.UpdatedAt,
+        })
+        .ToListAsync(ct);
+
+    return Results.Ok(items);
+});
+
+app.MapGet("/api/videos/history", async (AppDbContext db, CancellationToken ct) =>
+{
+    var items = await db.GeneratedVideos
+        .OrderByDescending(x => x.CreatedAt)
+        .Select(x => new
+        {
+            id = x.Id,
+            prompt = x.Prompt,
+            model = x.Model,
+            fileName = x.FileName,
+            publicUrl = x.PublicUrl,
+            durationSeconds = x.DurationSeconds,
+            aspectRatio = x.AspectRatio,
             generationTimeMs = x.GenerationTimeMs,
             estimatedCost = x.EstimatedCost,
             status = x.Status.ToString(),
@@ -594,6 +678,32 @@ static async Task<EditImageResponse> TryEditAsync(
 // Simple per-provider cost estimate for the prototype (per generated image).
 static decimal CostForImage(string provider) =>
     provider.Equals("NanoBanana", StringComparison.OrdinalIgnoreCase) ? 0.039m : 0.04m;
+
+// Persists a completed video generation as a Draft row.
+static async Task SaveVideoAsync(
+    AppDbContext db,
+    GenerateVideoResponse result,
+    long elapsedMs,
+    CancellationToken ct)
+{
+    db.GeneratedVideos.Add(new GeneratedVideo
+    {
+        Id = result.Id,
+        Prompt = result.Prompt,
+        Model = result.Model,
+        PublicUrl = result.PublicUrl,
+        FileName = result.FileName,
+        DurationSeconds = result.DurationSeconds,
+        AspectRatio = result.AspectRatio,
+        Status = ContentStatus.Draft,
+        GenerationTimeMs = elapsedMs,
+        EstimatedCost = CostForVideo(result.DurationSeconds),
+    });
+    await db.SaveChangesAsync(ct);
+}
+
+// Rough prototype cost estimate for Sora (~$0.10 per generated second).
+static decimal CostForVideo(int durationSeconds) => 0.10m * durationSeconds;
 
 // ----- Unified Social Post mapping -----
 static SocialPostItem MapImageItem(GeneratedImage x) => new(
