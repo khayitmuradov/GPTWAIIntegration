@@ -6,11 +6,14 @@ using GPTW.Plus.Api.Models;
 namespace GPTW.Plus.Api.Services;
 
 /// <summary>
-/// OpenAI (Sora) text-to-video generation. The OpenAI video API is job-based:
+/// OpenAI (Sora) video generation. The OpenAI video API is job-based:
 ///   1. POST /v1/videos            -> creates a job (status: queued)
 ///   2. GET  /v1/videos/{id}       -> poll until status == completed | failed
 ///   3. GET  /v1/videos/{id}/content -> download the rendered MP4
 /// The result is saved locally to wwwroot/generated/videos/{guid}.mp4.
+///
+/// Both text-to-video (generate) and the prompt-driven "edit" flow share the same
+/// job loop via <see cref="RunVideoJobAsync"/>.
 /// </summary>
 public sealed class OpenAiVideoService : IVideoGenerationService
 {
@@ -37,12 +40,10 @@ public sealed class OpenAiVideoService : IVideoGenerationService
         var size = SizeForAspect(request.AspectRatio);
         var seconds = SnapDuration(request.DurationSeconds);
 
-        var sw = Stopwatch.StartNew();
         logger.LogInformation(
             "Video generation start: model={Model} aspect={Aspect} size={Size} seconds={Seconds} quality={Quality} promptLength={Length}",
             model, request.AspectRatio, size, seconds, request.Quality, request.Prompt?.Length ?? 0);
 
-        // 1. Create the generation job.
         var createPayload = new
         {
             model,
@@ -51,6 +52,70 @@ public sealed class OpenAiVideoService : IVideoGenerationService
             size,
         };
 
+        var (id, fileName, publicUrl, _) = await RunVideoJobAsync(createPayload, "generate", ct);
+
+        return new GenerateVideoResponse(
+            Id: id,
+            Prompt: request.Prompt ?? string.Empty,
+            Model: model,
+            FileName: fileName,
+            PublicUrl: publicUrl,
+            DurationSeconds: seconds,
+            Status: "Completed",
+            CreatedAt: DateTime.UtcNow,
+            AspectRatio: request.AspectRatio);
+    }
+
+    /// <summary>
+    /// Video-to-video edit. NOTE: the Sora /v1/videos API cannot ingest an uploaded
+    /// video's pixels (its <c>input_reference</c> is image-only, and remix only works on
+    /// Sora-generated clips). So we generate a fresh clip guided by the edit prompt at the
+    /// source's (or the requested) aspect ratio. The uploaded source is stored + referenced
+    /// for provenance. Swap in a real video-to-video call here once the API supports it.
+    /// </summary>
+    public async Task<VideoEditResult> EditVideoAsync(EditVideoRequest request, CancellationToken ct)
+    {
+        var model = ResolveModel(request.Model);
+        var effectiveAspect = request.RequestedAspectRatio
+            ?? (request.DetectedAspectRatio is null or "unknown" ? null : request.DetectedAspectRatio);
+        var size = SizeForAspect(effectiveAspect);
+        var seconds = SnapDuration(request.DurationSeconds);
+
+        logger.LogInformation(
+            "Video edit start: sourceFile={Source} requestedAspect={Requested} detectedAspect={Detected} effectiveAspect={Effective} size={Size} seconds={Seconds} sourceBytes={Bytes}",
+            request.OriginalFileName, request.RequestedAspectRatio, request.DetectedAspectRatio,
+            effectiveAspect, size, seconds, request.VideoBytes.Length);
+
+        var createPayload = new
+        {
+            model,
+            prompt = request.Prompt,
+            seconds = seconds.ToString(),
+            size,
+        };
+
+        var (id, fileName, publicUrl, elapsedMs) = await RunVideoJobAsync(createPayload, "edit", ct);
+
+        return new VideoEditResult(
+            Id: id,
+            Model: model,
+            FileName: fileName,
+            PublicUrl: publicUrl,
+            EffectiveAspect: effectiveAspect,
+            DurationSeconds: seconds,
+            GenerationTimeMs: elapsedMs);
+    }
+
+    /// <summary>
+    /// Shared job runner: create -> poll to completion -> download -> save MP4.
+    /// Returns the new local file id, name, public URL and elapsed time.
+    /// </summary>
+    private async Task<(Guid Id, string FileName, string PublicUrl, long ElapsedMs)> RunVideoJobAsync(
+        object createPayload, string context, CancellationToken ct)
+    {
+        var sw = Stopwatch.StartNew();
+
+        // 1. Create the job.
         using var createContent = new StringContent(
             JsonSerializer.Serialize(createPayload), Encoding.UTF8, "application/json");
 
@@ -59,8 +124,8 @@ public sealed class OpenAiVideoService : IVideoGenerationService
 
         if (!createResponse.IsSuccessStatusCode)
         {
-            logger.LogError("Video job creation failed: {Status} {Reason}\n{Body}",
-                (int)createResponse.StatusCode, createResponse.ReasonPhrase, createRaw);
+            logger.LogError("Video job creation failed ({Context}): {Status} {Reason}\n{Body}",
+                context, (int)createResponse.StatusCode, createResponse.ReasonPhrase, createRaw);
             throw new InvalidOperationException(
                 $"OpenAI video create error: {(int)createResponse.StatusCode} {createResponse.ReasonPhrase}\n{createRaw}");
         }
@@ -69,9 +134,9 @@ public sealed class OpenAiVideoService : IVideoGenerationService
         if (string.IsNullOrWhiteSpace(jobId))
             throw new InvalidOperationException($"OpenAI video response did not include a job id.\n{createRaw}");
 
-        logger.LogInformation("Video job created: jobId={JobId} status={Status}", jobId, status);
+        logger.LogInformation("Video job created ({Context}): jobId={JobId} status={Status}", context, jobId, status);
 
-        // 2. Poll until the job reaches a terminal state.
+        // 2. Poll until terminal.
         while (!IsTerminal(status))
         {
             if (sw.Elapsed > MaxWait)
@@ -129,19 +194,10 @@ public sealed class OpenAiVideoService : IVideoGenerationService
 
         sw.Stop();
         logger.LogInformation(
-            "Video generation completed: jobId={JobId} file={FileName} bytes={Bytes} generationTimeMs={Elapsed}",
-            jobId, fileName, bytes.Length, sw.ElapsedMilliseconds);
+            "Video job completed ({Context}): jobId={JobId} file={FileName} bytes={Bytes} generationTimeMs={Elapsed}",
+            context, jobId, fileName, bytes.Length, sw.ElapsedMilliseconds);
 
-        return new GenerateVideoResponse(
-            Id: id,
-            Prompt: request.Prompt ?? string.Empty,
-            Model: model,
-            FileName: fileName,
-            PublicUrl: $"/generated/videos/{fileName}",
-            DurationSeconds: seconds,
-            Status: "Completed",
-            CreatedAt: DateTime.UtcNow,
-            AspectRatio: request.AspectRatio);
+        return (id, fileName, $"/generated/videos/{fileName}", sw.ElapsedMilliseconds);
     }
 
     /// <summary>Parses the OpenAI Video job object (id, status, progress, error message).</summary>

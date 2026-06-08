@@ -14,8 +14,22 @@ public sealed class GeneratedVideo
 
     public int DurationSeconds { get; set; }
 
-    /// <summary>Requested aspect ratio (e.g. "16:9", "9:16", "1:1") — used to restore/regenerate.</summary>
+    /// <summary>Effective aspect ratio (e.g. "16:9", "9:16", "1:1") — used to restore/regenerate.</summary>
     public string? AspectRatio { get; set; }
+
+    // ----- Video-to-video edit fields -----
+
+    /// <summary>True when this row was produced via the edit flow (vs. text-to-video generation).</summary>
+    public bool IsEdit { get; set; }
+
+    /// <summary>Public URL of the uploaded source video (edit flow only).</summary>
+    public string? OriginalVideoUrl { get; set; }
+
+    /// <summary>Caller-requested output ratio (null = preserve the source ratio).</summary>
+    public string? RequestedAspectRatio { get; set; }
+
+    /// <summary>Ratio inferred from the uploaded source video's dimensions.</summary>
+    public string? DetectedAspectRatio { get; set; }
 
     public ContentStatus Status { get; set; } = ContentStatus.Draft;
 

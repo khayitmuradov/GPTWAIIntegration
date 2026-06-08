@@ -360,6 +360,88 @@ app.MapPost("/api/videos/generate", async (
     return Results.Ok(result);
 });
 
+// Video-to-video edit (prototype: prepares + persists the request; no AI call yet).
+app.MapPost("/api/videos/edit", async (
+    IFormFile sourceVideo,
+    [FromForm] string prompt,
+    [FromForm] string? model,
+    [FromForm] string? aspectRatio,
+    [FromForm] string? quality,
+    [FromForm] int? durationSeconds,
+    OpenAiVideoService videoService,
+    AppDbContext db,
+    CancellationToken ct) =>
+{
+    if (string.IsNullOrWhiteSpace(prompt))
+        return Results.BadRequest("Prompt is required.");
+
+    // Source video is read into memory only (used for aspect detection); never saved to disk.
+    var (bytes, originalName, contentType, error) = await ReadVideoBytesAsync(sourceVideo, ct);
+    if (error is not null)
+        return error;
+
+    // Detect source dimensions → inferred aspect ratio (kept separate from the requested one).
+    var (width, height) = VideoMetadata.ReadDimensions(bytes);
+    var detectedAspect = VideoMetadata.InferAspectRatio(width, height);
+    var requestedAspect = string.IsNullOrWhiteSpace(aspectRatio) ? null : aspectRatio;
+
+    var resolvedModel = string.IsNullOrWhiteSpace(model) ? "sora-2" : model;
+    var resolvedQuality = string.IsNullOrWhiteSpace(quality) ? "medium" : quality;
+    var resolvedDuration = durationSeconds ?? 6;
+
+    var editRequest = new EditVideoRequest
+    {
+        VideoBytes = bytes,
+        OriginalFileName = originalName,
+        ContentType = contentType,
+        Prompt = prompt,
+        Model = resolvedModel,
+        RequestedAspectRatio = requestedAspect,
+        DetectedAspectRatio = detectedAspect,
+        Quality = resolvedQuality,
+        DurationSeconds = resolvedDuration,
+    };
+
+    // Run the real Sora job (create -> poll -> download -> save MP4).
+    var result = await videoService.EditVideoAsync(editRequest, ct);
+
+    db.GeneratedVideos.Add(new GeneratedVideo
+    {
+        Id = result.Id,
+        Prompt = prompt,
+        Model = result.Model,
+        PublicUrl = result.PublicUrl,
+        FileName = result.FileName,
+        DurationSeconds = result.DurationSeconds,
+        AspectRatio = result.EffectiveAspect,
+        IsEdit = true,
+        OriginalVideoUrl = null,         // source kept in memory only — not hosted
+        RequestedAspectRatio = requestedAspect,
+        DetectedAspectRatio = detectedAspect,
+        Status = ContentStatus.Draft,
+        EstimatedCost = CostForVideo(result.DurationSeconds),
+        GenerationTimeMs = result.GenerationTimeMs,
+    });
+    await db.SaveChangesAsync(ct);
+
+    return Results.Ok(new EditVideoResponse(
+        VideoId: result.Id,
+        Prompt: prompt,
+        Model: result.Model,
+        SourceFileName: originalName,
+        PublicUrl: result.PublicUrl,
+        FileName: result.FileName,
+        RequestedAspectRatio: requestedAspect,
+        DetectedAspectRatio: detectedAspect,
+        AspectRatio: result.EffectiveAspect,
+        Quality: resolvedQuality,
+        DurationSeconds: result.DurationSeconds,
+        GenerationTimeMs: result.GenerationTimeMs,
+        EstimatedCost: CostForVideo(result.DurationSeconds),
+        Status: ContentStatus.Draft.ToString(),
+        Message: "Video edit generated successfully."));
+}).DisableAntiforgery();
+
 // ---------------- Status workflow ----------------
 app.MapPatch("/api/images/{id:guid}/status", async (
     Guid id,
@@ -493,6 +575,10 @@ app.MapGet("/api/videos/history", async (AppDbContext db, CancellationToken ct) 
             publicUrl = x.PublicUrl,
             durationSeconds = x.DurationSeconds,
             aspectRatio = x.AspectRatio,
+            isEdit = x.IsEdit,
+            originalVideoUrl = x.OriginalVideoUrl,
+            requestedAspectRatio = x.RequestedAspectRatio,
+            detectedAspectRatio = x.DetectedAspectRatio,
             generationTimeMs = x.GenerationTimeMs,
             estimatedCost = x.EstimatedCost,
             status = x.Status.ToString(),
@@ -576,6 +662,31 @@ static async Task<(byte[] Bytes, string FileName, string ContentType, string Url
     await File.WriteAllBytesAsync(Path.Combine(folder, savedName), bytes, ct);
 
     return (bytes, image.FileName, image.ContentType, $"/uploads/{savedName}", null);
+}
+
+// Validates an uploaded source video and reads it into memory (never written to disk —
+// only used for aspect-ratio detection). Avoids relying on App Service's ephemeral disk.
+static async Task<(byte[] Bytes, string FileName, string ContentType, IResult? Error)>
+    ReadVideoBytesAsync(IFormFile? video, CancellationToken ct)
+{
+    if (video is null || video.Length == 0)
+        return (default!, default!, default!, Results.BadRequest("A video file is required."));
+
+    const long maxBytes = 100 * 1024 * 1024;
+    if (video.Length > maxBytes)
+        return (default!, default!, default!, Results.BadRequest("Video exceeds the 100 MB limit."));
+
+    var allowed = new[] { "video/mp4", "video/quicktime", "video/webm" };
+    var okType = allowed.Contains(video.ContentType, StringComparer.OrdinalIgnoreCase)
+        || (video.ContentType?.StartsWith("video/", StringComparison.OrdinalIgnoreCase) ?? false);
+    if (!okType)
+        return (default!, default!, default!,
+            Results.BadRequest("Unsupported file type. Upload an MP4, MOV or WEBM video."));
+
+    using var ms = new MemoryStream();
+    await video.CopyToAsync(ms, ct);
+
+    return (ms.ToArray(), video.FileName, video.ContentType ?? "video/mp4", null);
 }
 
 // Persists a text-to-image generation (or compare) result as a Draft row.

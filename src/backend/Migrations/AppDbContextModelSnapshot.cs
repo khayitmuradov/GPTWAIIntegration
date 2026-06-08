@@ -130,6 +130,9 @@ namespace GPTW.Plus.Api.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("DetectedAspectRatio")
+                        .HasColumnType("text");
+
                     b.Property<int>("DurationSeconds")
                         .HasColumnType("integer");
 
@@ -143,8 +146,14 @@ namespace GPTW.Plus.Api.Migrations
                     b.Property<long>("GenerationTimeMs")
                         .HasColumnType("bigint");
 
+                    b.Property<bool>("IsEdit")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Model")
                         .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("OriginalVideoUrl")
                         .HasColumnType("text");
 
                     b.Property<string>("Prompt")
@@ -153,6 +162,9 @@ namespace GPTW.Plus.Api.Migrations
 
                     b.Property<string>("PublicUrl")
                         .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("RequestedAspectRatio")
                         .HasColumnType("text");
 
                     b.Property<int>("Status")

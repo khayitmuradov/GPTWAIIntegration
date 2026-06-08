@@ -46,3 +46,4 @@ appsettings.Development.json
 # Generated images
 wwwroot/generated/*
 !wwwroot/generated/.gitkeep
+wwwroot/generated/videos/
