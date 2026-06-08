@@ -14,24 +14,28 @@
   height: 100vh;
   display: flex;
   flex-direction: column;
-  padding: $space-5 $space-4;
+  padding: 0 $space-4 $space-5;
   background: var(--bg-surface);
   border-right: 1px solid var(--border);
   z-index: $z-sidebar;
 }
 
+// Brand sits on the same line as the navbar (matching height + divider).
 .brand {
   display: flex;
   align-items: center;
-  padding: $space-2 $space-3 $space-6;
+  height: $navbar-height;
+  margin: 0 (-$space-4) $space-4;
+  padding: 0 ($space-4 + $space-3);
+  border-bottom: 1px solid var(--border);
 }
 
 .brand__logo {
   display: block;
   height: auto;
   width: auto;
-  max-width: 180px;
-  max-height: 52px;
+  max-width: 132px;
+  max-height: 38px;
   object-fit: contain;
 }
 
