@@ -118,6 +118,27 @@ builder.Services.AddHttpClient<OpenAiVideoService>(client =>
         new AuthenticationHeaderValue("Bearer", apiKey);
 });
 
+builder.Services.AddHttpClient<NanoBananaVideoService>(client =>
+{
+    var baseUrl = builder.Configuration["NanoBanana:BaseUrl"]
+        ?? "https://generativelanguage.googleapis.com/v1beta/";
+    if (!baseUrl.EndsWith('/'))
+    {
+        baseUrl += "/";
+    }
+    client.BaseAddress = new Uri(baseUrl);
+    // Veo is a long-running operation we poll inline; allow a generous ceiling.
+    client.Timeout = TimeSpan.FromMinutes(15);
+
+    var apiKey = builder.Configuration["NanoBanana:ApiKey"];
+    if (string.IsNullOrWhiteSpace(apiKey))
+    {
+        throw new InvalidOperationException("NanoBanana:ApiKey is not configured in appsettings.json");
+    }
+
+    client.DefaultRequestHeaders.Add("x-goog-api-key", apiKey);
+});
+
 var app = builder.Build();
 
 app.UseSwagger();
@@ -341,34 +362,91 @@ app.MapPost("/api/text/generate", async (
         GeneratedText: generatedText));
 });
 
-// ---------------- Video generation (OpenAI Sora) ----------------
+// ---------------- Video (dual-provider: OpenAI Sora + NanoBanana Veo) ----------------
 app.MapPost("/api/videos/generate", async (
     GenerateVideoRequest request,
-    OpenAiVideoService videoService,
+    OpenAiVideoService openAiService,
+    NanoBananaVideoService nanoBananaService,
     AppDbContext db,
     CancellationToken ct) =>
 {
     if (string.IsNullOrWhiteSpace(request.Prompt))
         return Results.BadRequest("Prompt is required.");
 
-    var sw = Stopwatch.StartNew();
-    var result = await videoService.GenerateVideoAsync(request, ct);
-    sw.Stop();
+    IVideoGenerationService service = request.Provider switch
+    {
+        VideoProvider.NanoBanana => nanoBananaService,
+        _ => openAiService,
+    };
 
-    await SaveVideoAsync(db, result, elapsedMs: sw.ElapsedMilliseconds, ct: ct);
+    var result = await service.GenerateVideoAsync(request, ct);
+    await SaveVideoAsync(db, result, isEdit: false, isComparison: false,
+        quality: request.Quality, originalVideoUrl: null, requestedAspect: null, detectedAspect: null, ct: ct);
 
     return Results.Ok(result);
 });
 
-// Video-to-video edit (prototype: prepares + persists the request; no AI call yet).
+app.MapPost("/api/videos/compare", async (
+    CompareVideoRequest request,
+    OpenAiVideoService openAiService,
+    NanoBananaVideoService nanoBananaService,
+    AppDbContext db,
+    CancellationToken ct) =>
+{
+    if (string.IsNullOrWhiteSpace(request.Prompt))
+        return Results.BadRequest("Prompt is required.");
+
+    // Run both providers in parallel; a failure in one must not sink the other.
+    var openAiTask = TryGenerateVideoAsync(openAiService,
+        new GenerateVideoRequest
+        {
+            Provider = VideoProvider.OpenAI,
+            Prompt = request.Prompt,
+            Model = "sora-2",
+            Size = request.Size,
+            Quality = request.Quality,
+            DurationSeconds = request.DurationSeconds,
+        },
+        VideoProvider.OpenAI, ct);
+
+    var nanoBananaTask = TryGenerateVideoAsync(nanoBananaService,
+        new GenerateVideoRequest
+        {
+            Provider = VideoProvider.NanoBanana,
+            Prompt = request.Prompt,
+            Model = null,
+            Size = request.Size,
+            Quality = request.Quality,
+            DurationSeconds = request.DurationSeconds,
+        },
+        VideoProvider.NanoBanana, ct);
+
+    await Task.WhenAll(openAiTask, nanoBananaTask);
+
+    var openAiResult = await openAiTask;
+    var nanoBananaResult = await nanoBananaTask;
+
+    // Persist successful results sequentially (DbContext is not thread-safe), tagged as comparison.
+    if (string.IsNullOrEmpty(openAiResult.Error))
+        await SaveVideoAsync(db, openAiResult, isEdit: false, isComparison: true,
+            quality: request.Quality, originalVideoUrl: null, requestedAspect: null, detectedAspect: null, ct: ct);
+    if (string.IsNullOrEmpty(nanoBananaResult.Error))
+        await SaveVideoAsync(db, nanoBananaResult, isEdit: false, isComparison: true,
+            quality: request.Quality, originalVideoUrl: null, requestedAspect: null, detectedAspect: null, ct: ct);
+
+    return Results.Ok(new CompareVideosResponse([openAiResult, nanoBananaResult]));
+});
+
 app.MapPost("/api/videos/edit", async (
     IFormFile sourceVideo,
     [FromForm] string prompt,
+    [FromForm] string? provider,
     [FromForm] string? model,
-    [FromForm] string? aspectRatio,
+    [FromForm] string? size,
     [FromForm] string? quality,
     [FromForm] int? durationSeconds,
-    OpenAiVideoService videoService,
+    OpenAiVideoService openAiService,
+    NanoBananaVideoService nanoBananaService,
     AppDbContext db,
     CancellationToken ct) =>
 {
@@ -380,66 +458,121 @@ app.MapPost("/api/videos/edit", async (
     if (error is not null)
         return error;
 
-    // Detect source dimensions → inferred aspect ratio (kept separate from the requested one).
+    if (!Enum.TryParse<VideoProvider>(provider, ignoreCase: true, out var providerEnum))
+        providerEnum = VideoProvider.OpenAI;
+
     var (width, height) = VideoMetadata.ReadDimensions(bytes);
     var detectedAspect = VideoMetadata.InferAspectRatio(width, height);
-    var requestedAspect = string.IsNullOrWhiteSpace(aspectRatio) ? null : aspectRatio;
-
-    var resolvedModel = string.IsNullOrWhiteSpace(model) ? "sora-2" : model;
+    var requestedSize = string.IsNullOrWhiteSpace(size) ? null : size;
+    var requestedAspect = requestedSize is null ? null : VideoSizes.AspectFor(requestedSize);
     var resolvedQuality = string.IsNullOrWhiteSpace(quality) ? "medium" : quality;
     var resolvedDuration = durationSeconds ?? 6;
 
+    IVideoGenerationService service = providerEnum switch
+    {
+        VideoProvider.NanoBanana => nanoBananaService,
+        _ => openAiService,
+    };
+
     var editRequest = new EditVideoRequest
     {
+        Provider = providerEnum,
         VideoBytes = bytes,
         OriginalFileName = originalName,
         ContentType = contentType,
         Prompt = prompt,
-        Model = resolvedModel,
-        RequestedAspectRatio = requestedAspect,
+        Model = string.IsNullOrWhiteSpace(model) ? "sora-2" : model,
+        Size = requestedSize,
         DetectedAspectRatio = detectedAspect,
         Quality = resolvedQuality,
         DurationSeconds = resolvedDuration,
     };
 
-    // Run the real Sora job (create -> poll -> download -> save MP4).
-    var result = await videoService.EditVideoAsync(editRequest, ct);
+    var result = await service.EditVideoAsync(editRequest, ct);
 
-    db.GeneratedVideos.Add(new GeneratedVideo
-    {
-        Id = result.Id,
-        Prompt = prompt,
-        Model = result.Model,
-        PublicUrl = result.PublicUrl,
-        FileName = result.FileName,
-        DurationSeconds = result.DurationSeconds,
-        AspectRatio = result.EffectiveAspect,
-        IsEdit = true,
-        OriginalVideoUrl = null,         // source kept in memory only — not hosted
-        RequestedAspectRatio = requestedAspect,
-        DetectedAspectRatio = detectedAspect,
-        Status = ContentStatus.Draft,
-        EstimatedCost = CostForVideo(result.DurationSeconds),
-        GenerationTimeMs = result.GenerationTimeMs,
-    });
-    await db.SaveChangesAsync(ct);
+    await SaveVideoAsync(db, result, isEdit: true, isComparison: false,
+        quality: resolvedQuality, originalVideoUrl: null, requestedAspect: requestedAspect, detectedAspect: detectedAspect, ct: ct);
 
     return Results.Ok(new EditVideoResponse(
         VideoId: result.Id,
+        Provider: result.Provider,
         Prompt: prompt,
         Model: result.Model,
         SourceFileName: originalName,
         PublicUrl: result.PublicUrl,
         FileName: result.FileName,
+        Size: result.Size,
         RequestedAspectRatio: requestedAspect,
         DetectedAspectRatio: detectedAspect,
-        AspectRatio: result.EffectiveAspect,
+        AspectRatio: result.AspectRatio,
         Quality: resolvedQuality,
         DurationSeconds: result.DurationSeconds,
         GenerationTimeMs: result.GenerationTimeMs,
-        EstimatedCost: CostForVideo(result.DurationSeconds),
+        EstimatedCost: result.EstimatedCost,
         Status: ContentStatus.Draft.ToString(),
         Message: "Video edit generated successfully."));
+}).DisableAntiforgery();
+
+app.MapPost("/api/videos/edit/compare", async (
+    IFormFile sourceVideo,
+    [FromForm] string prompt,
+    [FromForm] string? size,
+    [FromForm] string? quality,
+    [FromForm] int? durationSeconds,
+    OpenAiVideoService openAiService,
+    NanoBananaVideoService nanoBananaService,
+    AppDbContext db,
+    CancellationToken ct) =>
+{
+    if (string.IsNullOrWhiteSpace(prompt))
+        return Results.BadRequest("Prompt is required.");
+
+    var (bytes, originalName, contentType, error) = await ReadVideoBytesAsync(sourceVideo, ct);
+    if (error is not null)
+        return error;
+
+    var (width, height) = VideoMetadata.ReadDimensions(bytes);
+    var detectedAspect = VideoMetadata.InferAspectRatio(width, height);
+    var requestedSize = string.IsNullOrWhiteSpace(size) ? null : size;
+    var requestedAspect = requestedSize is null ? null : VideoSizes.AspectFor(requestedSize);
+    var resolvedQuality = string.IsNullOrWhiteSpace(quality) ? "medium" : quality;
+    var resolvedDuration = durationSeconds ?? 6;
+
+    EditVideoRequest BuildRequest(VideoProvider p, string m) => new()
+    {
+        Provider = p,
+        VideoBytes = bytes,
+        OriginalFileName = originalName,
+        ContentType = contentType,
+        Prompt = prompt,
+        Model = m,
+        Size = requestedSize,
+        DetectedAspectRatio = detectedAspect,
+        Quality = resolvedQuality,
+        DurationSeconds = resolvedDuration,
+    };
+
+    // One source upload, edited by both providers in parallel (partial failures tolerated).
+    var openAiTask = TryEditVideoAsync(openAiService, BuildRequest(VideoProvider.OpenAI, "sora-2"), VideoProvider.OpenAI, ct);
+    var nanoBananaTask = TryEditVideoAsync(nanoBananaService, BuildRequest(VideoProvider.NanoBanana, "veo"), VideoProvider.NanoBanana, ct);
+
+    await Task.WhenAll(openAiTask, nanoBananaTask);
+
+    var openAiResult = await openAiTask;
+    var nanoBananaResult = await nanoBananaTask;
+
+    if (string.IsNullOrEmpty(openAiResult.Error))
+        await SaveVideoAsync(db, openAiResult, isEdit: true, isComparison: true,
+            quality: resolvedQuality, originalVideoUrl: null, requestedAspect: requestedAspect, detectedAspect: detectedAspect, ct: ct);
+    if (string.IsNullOrEmpty(nanoBananaResult.Error))
+        await SaveVideoAsync(db, nanoBananaResult, isEdit: true, isComparison: true,
+            quality: resolvedQuality, originalVideoUrl: null, requestedAspect: requestedAspect, detectedAspect: detectedAspect, ct: ct);
+
+    return Results.Ok(new CompareVideoEditResponse(
+        SourceFileName: originalName,
+        RequestedAspectRatio: requestedAspect,
+        DetectedAspectRatio: detectedAspect,
+        Results: [openAiResult, nanoBananaResult]));
 }).DisableAntiforgery();
 
 // ---------------- Status workflow ----------------
@@ -569,13 +702,17 @@ app.MapGet("/api/videos/history", async (AppDbContext db, CancellationToken ct) 
         .Select(x => new
         {
             id = x.Id,
+            provider = x.Provider,
             prompt = x.Prompt,
             model = x.Model,
             fileName = x.FileName,
             publicUrl = x.PublicUrl,
             durationSeconds = x.DurationSeconds,
+            size = x.Size,
+            quality = x.Quality,
             aspectRatio = x.AspectRatio,
             isEdit = x.IsEdit,
+            isComparisonResult = x.IsComparisonResult,
             originalVideoUrl = x.OriginalVideoUrl,
             requestedAspectRatio = x.RequestedAspectRatio,
             detectedAspectRatio = x.DetectedAspectRatio,
@@ -790,31 +927,85 @@ static async Task<EditImageResponse> TryEditAsync(
 static decimal CostForImage(string provider) =>
     provider.Equals("NanoBanana", StringComparison.OrdinalIgnoreCase) ? 0.039m : 0.04m;
 
-// Persists a completed video generation as a Draft row.
+// Persists a video result (generate or edit, single or comparison) as a Draft row.
 static async Task SaveVideoAsync(
     AppDbContext db,
-    GenerateVideoResponse result,
-    long elapsedMs,
+    VideoResult result,
+    bool isEdit,
+    bool isComparison,
+    string? quality,
+    string? originalVideoUrl,
+    string? requestedAspect,
+    string? detectedAspect,
     CancellationToken ct)
 {
     db.GeneratedVideos.Add(new GeneratedVideo
     {
-        Id = result.Id,
+        Id = result.Id == Guid.Empty ? Guid.NewGuid() : result.Id,
+        Provider = result.Provider.ToString(),
         Prompt = result.Prompt,
         Model = result.Model,
         PublicUrl = result.PublicUrl,
         FileName = result.FileName,
         DurationSeconds = result.DurationSeconds,
+        Size = result.Size,
         AspectRatio = result.AspectRatio,
+        Quality = quality,
+        IsEdit = isEdit,
+        IsComparisonResult = isComparison,
+        OriginalVideoUrl = originalVideoUrl,
+        RequestedAspectRatio = requestedAspect,
+        DetectedAspectRatio = detectedAspect,
         Status = ContentStatus.Draft,
-        GenerationTimeMs = elapsedMs,
-        EstimatedCost = CostForVideo(result.DurationSeconds),
+        GenerationTimeMs = result.GenerationTimeMs,
+        EstimatedCost = result.EstimatedCost,
     });
     await db.SaveChangesAsync(ct);
 }
 
-// Rough prototype cost estimate for Sora (~$0.10 per generated second).
-static decimal CostForVideo(int durationSeconds) => 0.10m * durationSeconds;
+// Runs a provider video generation, capturing failures as an error result (partial-failure tolerant).
+static async Task<VideoResult> TryGenerateVideoAsync(
+    IVideoGenerationService service,
+    GenerateVideoRequest request,
+    VideoProvider provider,
+    CancellationToken ct)
+{
+    var sw = Stopwatch.StartNew();
+    try
+    {
+        return await service.GenerateVideoAsync(request, ct);
+    }
+    catch (Exception ex)
+    {
+        sw.Stop();
+        var size = VideoSizes.Snap(request.Size);
+        return new VideoResult(Guid.Empty, provider, request.Model ?? "", request.Prompt, "", "",
+            request.DurationSeconds, size, VideoSizes.AspectFor(size), sw.ElapsedMilliseconds, 0m, "Failed", DateTime.UtcNow, ex.Message);
+    }
+}
+
+// Runs a provider video edit, capturing failures as an error result.
+static async Task<VideoResult> TryEditVideoAsync(
+    IVideoGenerationService service,
+    EditVideoRequest request,
+    VideoProvider provider,
+    CancellationToken ct)
+{
+    var sw = Stopwatch.StartNew();
+    try
+    {
+        return await service.EditVideoAsync(request, ct);
+    }
+    catch (Exception ex)
+    {
+        sw.Stop();
+        var size = request.Size is { Length: > 0 }
+            ? VideoSizes.Snap(request.Size)
+            : VideoSizes.SizeForAspect(request.DetectedAspectRatio);
+        return new VideoResult(Guid.Empty, provider, request.Model, request.Prompt, "", "",
+            request.DurationSeconds, size, VideoSizes.AspectFor(size), sw.ElapsedMilliseconds, 0m, "Failed", DateTime.UtcNow, ex.Message);
+    }
+}
 
 // ----- Unified Social Post mapping -----
 static SocialPostItem MapImageItem(GeneratedImage x) => new(

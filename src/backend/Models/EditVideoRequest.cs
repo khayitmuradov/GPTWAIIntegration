@@ -6,6 +6,8 @@ namespace GPTW.Plus.Api.Models;
 /// </summary>
 public sealed class EditVideoRequest
 {
+    public VideoProvider Provider { get; set; } = VideoProvider.OpenAI;
+
     /// <summary>Source video bytes — held in memory only (never written to disk).</summary>
     public byte[] VideoBytes { get; set; } = [];
     public string OriginalFileName { get; set; } = string.Empty;
@@ -14,10 +16,10 @@ public sealed class EditVideoRequest
     public string Prompt { get; set; } = string.Empty;
     public string Model { get; set; } = "sora-2";
 
-    /// <summary>Caller-requested output ratio; null = preserve the source video's ratio.</summary>
-    public string? RequestedAspectRatio { get; set; }
+    /// <summary>Requested output size in pixels; null = preserve the source ratio (at 720p).</summary>
+    public string? Size { get; set; }
 
-    /// <summary>Ratio inferred from the uploaded video's dimensions ("16:9"/"9:16"/"1:1"/"unknown").</summary>
+    /// <summary>Aspect ratio inferred from the uploaded source ("16:9"/"9:16"/"1:1"/"unknown").</summary>
     public string? DetectedAspectRatio { get; set; }
 
     public string? Quality { get; set; } = "medium";

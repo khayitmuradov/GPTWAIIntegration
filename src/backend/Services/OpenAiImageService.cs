@@ -24,7 +24,7 @@ public sealed class OpenAiImageService : IImageGenerationService
             model = request.Model ?? "gpt-image-2",
             prompt = request.Prompt,
             n = request.N,
-            size = SnapToSupportedSize(request.Size),
+            size = NormalizeSize(request.Size),
             quality = request.Quality
         };
 
@@ -87,7 +87,7 @@ public sealed class OpenAiImageService : IImageGenerationService
         form.Add(new StringContent(model), "model");
         form.Add(new StringContent("1"), "n");
 
-        var snappedSize = SnapToSupportedSize(request.Size);
+        var snappedSize = NormalizeSize(request.Size);
         if (!string.IsNullOrWhiteSpace(snappedSize))
             form.Add(new StringContent(snappedSize), "size");
         if (!string.IsNullOrWhiteSpace(request.Quality))
@@ -137,10 +137,11 @@ public sealed class OpenAiImageService : IImageGenerationService
     }
 
     /// <summary>
-    /// gpt-image-2 only supports 1024x1024, 1536x1024 and 1024x1536. Snap any
-    /// requested size to the nearest supported one by aspect ratio.
+    /// gpt-image-2 accepts any size whose edges are multiples of 16, ≤ 3840px, with a
+    /// long:short ratio ≤ 3:1 and 0.66–8.29 MP. Honor the requested size (snapped to those
+    /// rules) so what the caller picks is what gets generated; fall back to 1024x1024 if invalid.
     /// </summary>
-    private static string SnapToSupportedSize(string? size)
+    private static string NormalizeSize(string? size)
     {
         if (!string.IsNullOrWhiteSpace(size))
         {
@@ -148,13 +149,18 @@ public sealed class OpenAiImageService : IImageGenerationService
             if (parts.Length == 2
                 && int.TryParse(parts[0], out var w)
                 && int.TryParse(parts[1], out var h)
-                && h > 0)
+                && w > 0 && h > 0)
             {
-                var ratio = (double)w / h;
-                if (ratio >= 1.2) return "1536x1024"; // landscape
-                if (ratio <= 0.83) return "1024x1536"; // portrait
+                w = Snap16(Math.Clamp(w, 256, 3840));
+                h = Snap16(Math.Clamp(h, 256, 3840));
+                long pixels = (long)w * h;
+                double ratio = (double)Math.Max(w, h) / Math.Min(w, h);
+                if (ratio <= 3.0 && pixels >= 655_360 && pixels <= 8_294_400)
+                    return $"{w}x{h}";
             }
         }
-        return "1024x1024"; // square / unknown
+        return "1024x1024"; // square / unknown / out-of-range
     }
+
+    private static int Snap16(int value) => Math.Max(16, (int)Math.Round(value / 16.0) * 16);
 }

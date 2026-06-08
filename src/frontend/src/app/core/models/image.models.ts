@@ -110,19 +110,13 @@ function preset(id: string, label: string, w: number, h: number): SizePreset {
   };
 }
 
-// Every value is a multiple of 16 on both axes. Long edge capped at 1536.
+// Three simple, real social sizes. Every value is a multiple of 16 (image generators
+// reject other dimensions). gpt-image-2 renders these exactly; Gemini maps them to the
+// matching aspect ratio (1:1 / 16:9 / 9:16).
 export const SIZE_PRESETS: SizePreset[] = [
-  // Generic ratios (the gpt-image base sizes)
-  preset('square', 'Square', 1024, 1024),
-  preset('landscape', 'Landscape', 1536, 1024),
-  preset('story', 'Story', 1024, 1536),
-  // Social presets (real aspect ratios, snapped to ÷16)
-  preset('ig-post', 'Instagram Post', 1024, 1024),
-  preset('fb-cover', 'Facebook Cover', 1536, 576),
-  preset('li-banner', 'LinkedIn Banner', 1536, 384),
-  preset('yt-banner', 'YouTube Banner', 1536, 864),
-  preset('x-header', 'X Header', 1536, 512),
-  preset('pin', 'Pinterest Pin', 1024, 1536),
+  preset('square', 'Square', 1024, 1024), // 1:1 — Instagram post
+  preset('landscape', 'Landscape', 1536, 864), // 16:9
+  preset('story', 'Story', 864, 1536), // 9:16 — Instagram / TikTok Story
 ];
 
 export const QUALITY_OPTIONS: SelectOption[] = [

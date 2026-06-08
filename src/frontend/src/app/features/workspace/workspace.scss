@@ -302,7 +302,8 @@
   }
 }
 
-.pill:disabled {
+.pill:disabled,
+.size-tile:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 
@@ -346,23 +347,10 @@
   text-transform: uppercase;
 }
 
-// Video edit: upload area + compare indicator (sit below the toolbar row).
+// Video edit: upload area sits below the toolbar row.
 .composer__video-upload {
   display: block;
   margin-top: $space-3;
-}
-
-.compare-note {
-  display: flex;
-  align-items: center;
-  gap: $space-2;
-  margin-top: $space-3;
-  padding: $space-2 $space-3;
-  border: 1px solid var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: 0.8rem;
-  font-weight: 600;
 }
 
 // Size tiles — aspect-ratio glyph + platform name + target dimensions.
@@ -594,24 +582,6 @@
     font-size: 0.82rem;
     color: var(--text-secondary);
   }
-
-  &::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    width: 1px;
-    margin: 0 auto;
-    background: var(--border);
-  }
-
-  @include down($bp-md) {
-    &::before {
-      width: 60%;
-      height: 1px;
-      top: 50%;
-      inset: auto 0;
-    }
-  }
 }
 
 // Text quote
@@ -731,6 +701,84 @@
   font-size: 0.8rem;
   font-weight: 600;
   color: var(--text-secondary);
+}
+
+// Side-by-side video compare pane (reuses the .arena / .vs layout from image compare).
+.vcompare {
+  display: flex;
+  flex-direction: column;
+  gap: $space-3;
+  min-width: 0;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+  padding: $space-3;
+
+  video {
+    display: block;
+    width: 100%;
+    max-height: 60vh;
+    background: #000;
+    border: 1px solid var(--border);
+  }
+}
+
+.vcompare__head {
+  display: flex;
+  align-items: center;
+  gap: $space-2;
+  min-width: 0;
+}
+
+.vcompare__tag {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.vcompare__provider {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vcompare__meta {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.vcompare__error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: $space-2;
+  text-align: center;
+  min-height: 180px;
+  padding: $space-5;
+  border: 1px dashed var(--danger);
+  color: var(--danger);
+}
+
+.vcompare__error-title {
+  font-weight: 700;
+  font-size: 0.86rem;
+}
+
+.vcompare__error-msg {
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+  word-break: break-word;
 }
 
 @include down($bp-sm) {

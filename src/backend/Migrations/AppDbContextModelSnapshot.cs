@@ -146,6 +146,9 @@ namespace GPTW.Plus.Api.Migrations
                     b.Property<long>("GenerationTimeMs")
                         .HasColumnType("bigint");
 
+                    b.Property<bool>("IsComparisonResult")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("IsEdit")
                         .HasColumnType("boolean");
 
@@ -160,11 +163,21 @@ namespace GPTW.Plus.Api.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<string>("PublicUrl")
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("Quality")
+                        .HasColumnType("text");
+
                     b.Property<string>("RequestedAspectRatio")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Size")
                         .HasColumnType("text");
 
                     b.Property<int>("Status")

@@ -6,6 +6,7 @@ public sealed class GeneratedVideo
 {
     public Guid Id { get; set; } = Guid.NewGuid();
 
+    public string Provider { get; set; } = "OpenAI";
     public string Prompt { get; set; } = string.Empty;
     public string Model { get; set; } = string.Empty;
 
@@ -13,6 +14,15 @@ public sealed class GeneratedVideo
     public string FileName { get; set; } = string.Empty;
 
     public int DurationSeconds { get; set; }
+
+    /// <summary>Exact pixel resolution generated (e.g. "1280x720").</summary>
+    public string? Size { get; set; }
+
+    /// <summary>Requested quality (low/medium/high).</summary>
+    public string? Quality { get; set; }
+
+    /// <summary>True when this row is one entry of a provider comparison.</summary>
+    public bool IsComparisonResult { get; set; }
 
     /// <summary>Effective aspect ratio (e.g. "16:9", "9:16", "1:1") — used to restore/regenerate.</summary>
     public string? AspectRatio { get; set; }

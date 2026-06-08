@@ -130,25 +130,27 @@
               >
                 <div class="popover">
                   @if (isVideo()) {
-                    <div class="pop-section">
-                      <p class="pop-label">Model</p>
-                      <div class="pills">
-                        @for (m of videoModels; track m) {
-                          <button
-                            type="button"
-                            class="pill"
-                            [class.active]="videoModel() === m"
-                            (mousedown)="$event.preventDefault()"
-                            (click)="videoModel.set(m)"
-                          >
-                            {{ m }}
-                          </button>
-                        }
+                    @if (mode() === 'single') {
+                      <div class="pop-section">
+                        <p class="pop-label">Model</p>
+                        <div class="pills">
+                          @for (p of videoProviders; track p.id) {
+                            <button
+                              type="button"
+                              class="pill"
+                              [class.active]="videoProvider() === p.id"
+                              (mousedown)="$event.preventDefault()"
+                              (click)="videoProvider.set(p.id)"
+                            >
+                              {{ p.model }}
+                            </button>
+                          }
+                        </div>
                       </div>
-                    </div>
+                    }
 
                     <div class="pop-section">
-                      <p class="pop-label">Aspect ratio</p>
+                      <p class="pop-label">Size</p>
                       @if (isVideoEdit()) {
                         <button
                           type="button"
@@ -161,17 +163,25 @@
                           <span class="pop-toggle__state">{{ preserveRatio() ? 'On' : 'Off' }}</span>
                         </button>
                       }
-                      <div class="pills">
-                        @for (a of videoAspects; track a) {
+                      <div class="size-tiles">
+                        @for (opt of videoSizes; track opt.id) {
                           <button
                             type="button"
-                            class="pill"
-                            [class.active]="!preserveOnForEdit() && videoAspect() === a"
+                            class="size-tile"
+                            [class.active]="!preserveOnForEdit() && videoSize() === opt.value"
                             [disabled]="preserveOnForEdit()"
                             (mousedown)="$event.preventDefault()"
-                            (click)="videoAspect.set(a)"
+                            (click)="videoSize.set(opt.value)"
                           >
-                            {{ a }}
+                            <span class="ratio-box">
+                              <span
+                                class="ratio-glyph"
+                                [style.width.px]="opt.glyphW"
+                                [style.height.px]="opt.glyphH"
+                              ></span>
+                            </span>
+                            <span class="size-tile__label">{{ opt.label }}</span>
+                            <span class="size-tile__dim">{{ opt.hint }}</span>
                           </button>
                         }
                       </div>
@@ -291,13 +301,6 @@
           }
         </div>
 
-        @if (isVideo() && isCompare()) {
-          <div class="compare-note">
-            <app-icon name="compare" [size]="14" />
-            Compare mode — outputs will render side-by-side (coming soon).
-          </div>
-        }
-
         @if (isVideoEdit()) {
           <app-video-upload
             class="composer__video-upload"
@@ -337,6 +340,7 @@
               @case ('text') { Writing your copy… }
               @case ('edit') { Applying your edit… }
               @case ('video') { Generating your video… this can take a minute. }
+              @case ('video-compare') { Generating video across providers… this can take a minute. }
               @default { Generating your visual… }
             }
           </p>
@@ -401,11 +405,13 @@
           @case ('video') {
             @if (videoResult(); as vid) {
               <figure class="video-result">
-                <video [src]="videoUrl()" controls playsinline preload="metadata"></video>
+                <video controls playsinline preload="metadata">
+                  <source [src]="videoSrc(vid.publicUrl)" type="video/mp4" />
+                </video>
                 <figcaption>
                   <span class="video-result__meta">
                     <app-icon name="video" [size]="14" />
-                    {{ vid.model }} · {{ vid.aspectRatio }} · {{ vid.durationSeconds }}s
+                    {{ videoProviderLabel(vid.provider) }}@if (vid.model) { · {{ vid.model }} } · {{ vid.size }} · {{ vid.durationSeconds }}s
                   </span>
                   <app-button variant="secondary" size="sm" (click)="downloadVideo()">
                     <app-icon name="download" [size]="15" /> Download
@@ -417,6 +423,45 @@
                 icon="video"
                 title="No video yet"
                 message="Describe a scene, choose your settings, and hit Generate — your video appears here. Sora renders can take a minute."
+              />
+            }
+          }
+          @case ('video-compare') {
+            @if (videoCompareResults().length) {
+              <div class="arena">
+                @for (res of videoCompareResults(); track res.provider; let i = $index; let last = $last) {
+                  <div class="vcompare" [class.vcompare--error]="res.error">
+                    <header class="vcompare__head">
+                      <span class="vcompare__tag">{{ tagFor(i) }}</span>
+                      <span class="vcompare__provider">{{ videoProviderLabel(res.provider) }}@if (res.model) { · {{ res.model }} }</span>
+                    </header>
+                    @if (res.error) {
+                      <div class="vcompare__error">
+                        <app-icon name="alert" [size]="22" />
+                        <p class="vcompare__error-title">{{ videoProviderLabel(res.provider) }} generation failed</p>
+                        <p class="vcompare__error-msg">{{ res.error }}</p>
+                      </div>
+                    } @else {
+                      <video controls playsinline preload="metadata">
+                        <source [src]="videoSrc(res.publicUrl)" type="video/mp4" />
+                      </video>
+                      <div class="vcompare__meta">
+                        {{ res.size }} · {{ res.durationSeconds }}s ·
+                        {{ res.generationTimeMs >= 1000 ? (res.generationTimeMs / 1000 | number: '1.1-1') + 's' : res.generationTimeMs + 'ms' }} ·
+                        {{ res.estimatedCost | currency: 'USD' : 'symbol' : '1.4-4' }}
+                      </div>
+                    }
+                  </div>
+                  @if (!last) {
+                    <div class="vs"><span>VS</span></div>
+                  }
+                }
+              </div>
+            } @else {
+              <app-empty-state
+                icon="compare"
+                title="Run your first video benchmark"
+                message="Enter a prompt and run a comparison to see every provider's video side-by-side."
               />
             }
           }

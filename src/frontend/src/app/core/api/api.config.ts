@@ -1,5 +1,6 @@
 import { environment } from '../../../environments/environment';
 import { ImageProvider, ProviderWireId } from '../models/image.models';
+import { VideoProvider } from '../models/video.models';
 
 /** Absolute backend endpoints, derived from the configured base URL. */
 export const ENDPOINTS = {
@@ -11,6 +12,9 @@ export const ENDPOINTS = {
   textHistory: `${environment.apiBaseUrl}/api/texts/history`,
   textGenerate: `${environment.apiBaseUrl}/api/text/generate`,
   videoGenerate: `${environment.apiBaseUrl}/api/videos/generate`,
+  videoCompare: `${environment.apiBaseUrl}/api/videos/compare`,
+  videoEdit: `${environment.apiBaseUrl}/api/videos/edit`,
+  videoEditCompare: `${environment.apiBaseUrl}/api/videos/edit/compare`,
   videoHistory: `${environment.apiBaseUrl}/api/videos/history`,
   socialPosts: `${environment.apiBaseUrl}/api/social-posts`,
 } as const;
@@ -61,6 +65,21 @@ export const PROVIDER_CONFIG: Record<ImageProvider, ProviderMeta> = {
 };
 
 export const PROVIDER_LIST: ProviderMeta[] = Object.values(PROVIDER_CONFIG);
+
+interface VideoProviderMeta {
+  id: VideoProvider;
+  label: string;
+  model: string;
+  accent: string;
+}
+
+/** Video provider registry — the single-provider selector in the video popover. */
+export const VIDEO_PROVIDER_CONFIG: Record<VideoProvider, VideoProviderMeta> = {
+  OpenAI: { id: 'OpenAI', label: 'Sora 2', model: 'sora-2', accent: '#10a37f' },
+  NanoBanana: { id: 'NanoBanana', label: 'Veo (Gemini)', model: 'veo-3.0-generate-001', accent: '#f5a524' },
+};
+
+export const VIDEO_PROVIDER_LIST: VideoProviderMeta[] = Object.values(VIDEO_PROVIDER_CONFIG);
 
 /** Resolve the value to place in the request body's `provider` field. */
 export function toProviderWire(provider: ImageProvider): ImageProvider | ProviderWireId {

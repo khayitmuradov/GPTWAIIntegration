@@ -5,7 +5,7 @@ import {
   ImageProvider,
   SIZE_PRESETS,
 } from '../models/image.models';
-import { GenerateVideoResponse } from '../models/video.models';
+import { VideoProvider, VideoResult } from '../models/video.models';
 import { GenerationRecord, TextRecord } from '../models/history.models';
 
 export type ContentType = 'image' | 'video' | 'text';
@@ -41,8 +41,8 @@ export class WorkspaceStore {
 
   // Video settings (preserved across navigation/mode switches).
   // Sora renders 4/8/12-second clips, so those are the supported durations.
-  readonly videoModel = signal('sora-2');
-  readonly videoAspect = signal('16:9');
+  readonly videoProvider = signal<VideoProvider>('OpenAI');
+  readonly videoSize = signal('1280x720');
   readonly videoQuality = signal('medium');
   readonly videoDuration = signal(4);
   /** Video edit: keep the source video's ratio (disables manual aspect selection). */
@@ -63,7 +63,8 @@ export class WorkspaceStore {
   readonly textResult = signal<string | null>(null);
   readonly editResult = signal<EditImageResponse | null>(null);
   readonly editCompareResults = signal<EditImageResponse[]>([]);
-  readonly videoResult = signal<GenerateVideoResponse | null>(null);
+  readonly videoResult = signal<VideoResult | null>(null);
+  readonly videoCompareResults = signal<VideoResult[]>([]);
 
   /** Metadata for a reopened-from-history generation (null for fresh work). */
   readonly meta = signal<ReopenMeta | null>(null);
@@ -76,6 +77,7 @@ export class WorkspaceStore {
     this.editResult.set(null);
     this.editCompareResults.set([]);
     this.videoResult.set(null);
+    this.videoCompareResults.set([]);
   }
 
   /** Reopen an image (generate or edit) history record into the workspace. */

@@ -14,8 +14,13 @@ import { FormsModule } from '@angular/forms';
 import { ConnectedPosition, OverlayModule } from '@angular/cdk/overlay';
 import { ImageApiService } from '../../core/api/image-api.service';
 import { TextApiService } from '../../core/api/text-api.service';
-import { VideoApiService } from '../../core/api/video-api.service';
-import { PROVIDER_CONFIG, PROVIDER_LIST } from '../../core/api/api.config';
+import { VideoApiService } from '../../core/api/video-generation.service';
+import {
+  PROVIDER_CONFIG,
+  PROVIDER_LIST,
+  VIDEO_PROVIDER_CONFIG,
+  VIDEO_PROVIDER_LIST,
+} from '../../core/api/api.config';
 import {
   EditImageResponse,
   GenerateImageResponse,
@@ -23,6 +28,12 @@ import {
   QUALITY_OPTIONS,
   SIZE_PRESETS,
 } from '../../core/models/image.models';
+import {
+  EditVideoResponse,
+  VIDEO_SIZE_PRESETS,
+  VideoProvider,
+  VideoResult,
+} from '../../core/models/video.models';
 import { copyToClipboard, downloadImage, resolveImageUrl } from '../../core/services/media.util';
 import { ToastService } from '../../core/services/toast.service';
 import {
@@ -40,7 +51,14 @@ import { ComparisonCard } from './comparison-card/comparison-card';
 import { VideoUpload } from './video-upload/video-upload';
 
 /** Discriminator for which result view to render. */
-type ResultMode = 'image' | 'compare' | 'edit' | 'edit-compare' | 'text' | 'video';
+type ResultMode =
+  | 'image'
+  | 'compare'
+  | 'edit'
+  | 'edit-compare'
+  | 'text'
+  | 'video'
+  | 'video-compare';
 
 interface Choice<T> {
   id: T;
@@ -92,8 +110,9 @@ export class Workspace {
   ];
 
   // ----- Video option sets -----
-  protected readonly videoModels = ['sora-2'];
-  protected readonly videoAspects = ['16:9', '9:16', '1:1'];
+  protected readonly videoProviders = VIDEO_PROVIDER_LIST;
+  // Exact Sora pixel resolutions (1080p auto-uses sora-2-pro on the backend).
+  protected readonly videoSizes = VIDEO_SIZE_PRESETS;
   protected readonly videoQualities = ['low', 'medium', 'high'];
   // Sora generates 4/8/12-second clips (it does not support 6/10).
   protected readonly videoDurations = [4, 8, 12];
@@ -106,13 +125,17 @@ export class Workspace {
   protected readonly provider = this.store.provider;
   protected readonly sizeId = this.store.sizeId;
   protected readonly quality = this.store.quality;
-  protected readonly videoModel = this.store.videoModel;
-  protected readonly videoAspect = this.store.videoAspect;
+  protected readonly videoProvider = this.store.videoProvider;
+  protected readonly videoSize = this.store.videoSize;
   protected readonly videoQuality = this.store.videoQuality;
   protected readonly videoDuration = this.store.videoDuration;
   protected readonly preserveRatio = this.store.preserveRatio;
   protected readonly videoFile = this.store.videoFile;
   protected readonly videoDetectedAspect = this.store.videoDetectedAspect;
+  protected readonly videoCompareResults = this.store.videoCompareResults;
+
+  /** Model id for the selected video provider. */
+  protected readonly videoModel = computed(() => VIDEO_PROVIDER_CONFIG[this.videoProvider()].model);
   protected readonly file = this.store.file;
   protected readonly previewUrl = this.store.previewUrl;
   protected readonly imageResult = this.store.imageResult;
@@ -198,8 +221,12 @@ export class Workspace {
   );
   protected readonly settingsSummary = computed(() => {
     if (this.isVideo()) {
-      const aspect = this.preserveOnForEdit() ? 'Original' : this.videoAspect();
-      return [this.videoModel(), aspect, this.videoQuality(), `${this.videoDuration()}s`].join(' · ');
+      const sizeLabel = this.preserveOnForEdit() ? 'Original' : this.videoSize();
+      const parts: string[] = [];
+      // Compare runs every provider, so the single model id is omitted (mirrors images).
+      if (!this.isCompare()) parts.push(this.videoModel());
+      parts.push(sizeLabel, this.videoQuality(), `${this.videoDuration()}s`);
+      return parts.join(' · ');
     }
     const parts: string[] = [];
     if (!this.isCompare()) parts.push(this.providerModel());
@@ -208,7 +235,7 @@ export class Workspace {
   });
 
   protected readonly resultMode = computed<ResultMode>(() => {
-    if (this.isVideo()) return 'video';
+    if (this.isVideo()) return this.isCompare() ? 'video-compare' : 'video';
     if (this.isText()) return 'text';
     if (this.isEdit()) return this.isCompare() ? 'edit-compare' : 'edit';
     return this.isCompare() ? 'compare' : 'image';
@@ -229,7 +256,8 @@ export class Workspace {
       !!this.textResult() ||
       !!this.editResult() ||
       this.editCompareResults().length > 0 ||
-      !!this.videoResult(),
+      !!this.videoResult() ||
+      this.videoCompareResults().length > 0,
   );
 
   /** Results stay visible whenever there's content/activity — not just on focus. */
@@ -352,18 +380,17 @@ export class Workspace {
     const prompt = this.prompt().trim();
     if (!this.canGenerate() || this.loading()) return;
 
-    // Video edit / compare: frontend-only — prepare the FormData payload and log it (no request yet).
-    if (this.isVideo() && (this.isEdit() || this.isCompare())) {
-      this.prepareVideoPayload(prompt);
-      return;
-    }
-
     this.loading.set(true);
     this.error.set(null);
     this.meta.set(null);
 
+    // Video flows mirror the image flows (generate / compare / edit / edit-compare).
     if (this.isVideo()) {
-      this.runVideo(prompt); // text-to-video (real backend call)
+      if (this.isEdit()) {
+        this.isCompare() ? this.runVideoEditCompare(prompt) : this.runVideoEdit(prompt);
+      } else {
+        this.isCompare() ? this.runVideoCompare(prompt) : this.runVideo(prompt);
+      }
       return;
     }
 
@@ -413,26 +440,96 @@ export class Workspace {
   }
 
   private runVideo(prompt: string): void {
-    const payload = {
-      prompt,
-      model: this.videoModel(),
-      aspectRatio: this.videoAspect(),
-      quality: this.videoQuality(),
-      durationSeconds: this.videoDuration(),
-    };
-    console.log('Video generation payload:', payload);
-
-    this.videoApi.generate(payload).subscribe({
-      next: (res) => {
-        this.videoResult.set(res);
-        this.loading.set(false);
-      },
-      error: () =>
-        this.fail('Video generation failed. Check the backend and try again — it can take a minute.'),
-    });
+    this.videoApi
+      .generate({
+        provider: this.videoProvider(),
+        prompt,
+        model: this.videoModel(),
+        size: this.videoSize(),
+        quality: this.videoQuality(),
+        durationSeconds: this.videoDuration(),
+      })
+      .subscribe({
+        next: (res) => {
+          this.videoResult.set(res);
+          this.loading.set(false);
+        },
+        error: () =>
+          this.fail('Video generation failed. Check the backend and try again — it can take a minute.'),
+      });
   }
 
-  // ----- Video edit (frontend-only payload prep) -----
+  private runVideoCompare(prompt: string): void {
+    this.videoApi
+      .compare({
+        prompt,
+        size: this.videoSize(),
+        quality: this.videoQuality(),
+        durationSeconds: this.videoDuration(),
+      })
+      .subscribe({
+        next: (res) => {
+          this.videoCompareResults.set(res.results ?? []);
+          this.loading.set(false);
+        },
+        error: () => this.fail('Video comparison failed. Check the backend and try again.'),
+      });
+  }
+
+  private runVideoEdit(prompt: string): void {
+    const file = this.videoFile();
+    if (!file) {
+      this.fail('Please upload a video to edit.');
+      return;
+    }
+    this.videoApi
+      .edit({
+        file,
+        prompt,
+        provider: this.videoProvider(),
+        model: this.videoModel(),
+        size: this.videoSize(),
+        quality: this.videoQuality(),
+        durationSeconds: this.videoDuration(),
+        preserveOriginalRatio: this.preserveRatio(),
+      })
+      .subscribe({
+        next: (res) => {
+          this.videoDetectedAspect.set(res.detectedAspectRatio ?? null);
+          this.videoResult.set(this.toVideoResult(res));
+          this.loading.set(false);
+        },
+        error: () =>
+          this.fail('Video edit failed. Check the backend and try again — it can take a minute.'),
+      });
+  }
+
+  private runVideoEditCompare(prompt: string): void {
+    const file = this.videoFile();
+    if (!file) {
+      this.fail('Please upload a video to edit.');
+      return;
+    }
+    this.videoApi
+      .editCompare({
+        file,
+        prompt,
+        size: this.videoSize(),
+        quality: this.videoQuality(),
+        durationSeconds: this.videoDuration(),
+        preserveOriginalRatio: this.preserveRatio(),
+      })
+      .subscribe({
+        next: (res) => {
+          this.videoDetectedAspect.set(res.detectedAspectRatio ?? null);
+          this.videoCompareResults.set(res.results ?? []);
+          this.loading.set(false);
+        },
+        error: () => this.fail('Video edit comparison failed. Check the backend and try again.'),
+      });
+  }
+
+  // ----- Video upload -----
   protected onVideoSelected(file: File): void {
     const okType =
       ['video/mp4', 'video/quicktime', 'video/webm'].includes(file.type) ||
@@ -446,7 +543,7 @@ export class Workspace {
       return;
     }
     this.videoFile.set(file);
-    this.videoDetectedAspect.set(null); // detected from the backend once wired up
+    this.videoDetectedAspect.set(null); // populated from the edit response
   }
 
   protected clearVideoFile(): void {
@@ -454,42 +551,32 @@ export class Workspace {
     this.videoDetectedAspect.set(null);
   }
 
-  /** Builds the future POST /api/videos/edit FormData and logs it — does NOT send yet. */
-  private prepareVideoPayload(prompt: string): void {
-    const file = this.videoFile();
-    const preserve = this.isEdit() && this.preserveRatio();
-    const aspectRatio = preserve ? null : this.videoAspect();
-
-    const payload = {
-      prompt,
-      model: this.videoModel(),
-      quality: this.videoQuality(),
-      durationSeconds: this.videoDuration(),
-      aspectRatio,
-      preserveOriginalRatio: preserve,
-      compare: this.isCompare(),
-      file: file ? { name: file.name, type: file.type, size: file.size } : null,
+  /** Adapt a single-edit response into the unified VideoResult the player renders. */
+  private toVideoResult(e: EditVideoResponse): VideoResult {
+    return {
+      id: e.videoId,
+      provider: e.provider,
+      model: e.model,
+      prompt: e.prompt,
+      fileName: e.fileName,
+      publicUrl: e.publicUrl,
+      durationSeconds: e.durationSeconds,
+      aspectRatio: e.aspectRatio,
+      generationTimeMs: e.generationTimeMs,
+      estimatedCost: e.estimatedCost,
+      status: e.status,
+      createdAt: new Date().toISOString(),
     };
+  }
 
-    // Prepare the multipart body the backend expects (for future integration).
-    const formData = new FormData();
-    if (file) formData.append('sourceVideo', file, file.name);
-    formData.append('prompt', prompt);
-    formData.append('model', this.videoModel());
-    formData.append('quality', this.videoQuality());
-    formData.append('durationSeconds', String(this.videoDuration()));
-    if (aspectRatio) formData.append('aspectRatio', aspectRatio);
+  /** Resolve a backend-relative video URL to the API origin (for the players). */
+  protected videoSrc(url: string | null | undefined): string {
+    return resolveImageUrl(url);
+  }
 
-    console.log('Video edit payload (frontend-only, not sent):', payload);
-    console.log(
-      'Video edit FormData entries:',
-      [...formData.entries()].map(([k, v]) => [k, v instanceof File ? `File(${v.name})` : v]),
-    );
-
-    this.toast.info(
-      this.isCompare() ? 'Video compare payload prepared' : 'Video edit payload prepared',
-      'Logged to console — backend wiring comes next.',
-    );
+  /** Friendly video provider label (Sora 2 / Veo) — distinct from the image provider labels. */
+  protected videoProviderLabel(provider: string): string {
+    return VIDEO_PROVIDER_CONFIG[provider as VideoProvider]?.label ?? provider;
   }
 
   private runEditSingle(prompt: string): void {

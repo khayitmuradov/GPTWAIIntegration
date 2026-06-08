@@ -6,17 +6,16 @@ using GPTW.Plus.Api.Models;
 namespace GPTW.Plus.Api.Services;
 
 /// <summary>
-/// OpenAI (Sora) video generation. The OpenAI video API is job-based:
-///   1. POST /v1/videos            -> creates a job (status: queued)
-///   2. GET  /v1/videos/{id}       -> poll until status == completed | failed
+/// OpenAI (Sora) video provider. The OpenAI video API is job-based:
+///   1. POST /v1/videos              -> creates a job (status: queued)
+///   2. GET  /v1/videos/{id}         -> poll until status == completed | failed
 ///   3. GET  /v1/videos/{id}/content -> download the rendered MP4
 /// The result is saved locally to wwwroot/generated/videos/{guid}.mp4.
-///
-/// Both text-to-video (generate) and the prompt-driven "edit" flow share the same
-/// job loop via <see cref="RunVideoJobAsync"/>.
+/// Generate and edit share the same job loop (<see cref="RunVideoJobAsync"/>).
 /// </summary>
 public sealed class OpenAiVideoService : IVideoGenerationService
 {
+    private const VideoProvider Provider = VideoProvider.OpenAI;
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan MaxWait = TimeSpan.FromMinutes(10);
 
@@ -34,88 +33,79 @@ public sealed class OpenAiVideoService : IVideoGenerationService
         this.logger = logger;
     }
 
-    public async Task<GenerateVideoResponse> GenerateVideoAsync(GenerateVideoRequest request, CancellationToken ct)
+    public async Task<VideoResult> GenerateVideoAsync(GenerateVideoRequest request, CancellationToken ct)
     {
-        var model = ResolveModel(request.Model);
-        var size = SizeForAspect(request.AspectRatio);
+        var size = VideoSizes.Snap(request.Size);
+        var model = ModelFor(request.Model, size);
         var seconds = SnapDuration(request.DurationSeconds);
 
         logger.LogInformation(
-            "Video generation start: model={Model} aspect={Aspect} size={Size} seconds={Seconds} quality={Quality} promptLength={Length}",
-            model, request.AspectRatio, size, seconds, request.Quality, request.Prompt?.Length ?? 0);
+            "[OpenAI] Video generation start: model={Model} requestedSize={Requested} size={Size} seconds={Seconds} quality={Quality} promptLength={Length}",
+            model, request.Size, size, seconds, request.Quality, request.Prompt?.Length ?? 0);
 
-        var createPayload = new
-        {
-            model,
-            prompt = request.Prompt,
-            seconds = seconds.ToString(),
-            size,
-        };
+        var createPayload = new { model, prompt = request.Prompt, seconds = seconds.ToString(), size };
+        var (id, fileName, publicUrl, elapsedMs) = await RunVideoJobAsync(createPayload, "generate", ct);
 
-        var (id, fileName, publicUrl, _) = await RunVideoJobAsync(createPayload, "generate", ct);
-
-        return new GenerateVideoResponse(
+        return new VideoResult(
             Id: id,
-            Prompt: request.Prompt ?? string.Empty,
+            Provider: Provider,
             Model: model,
+            Prompt: request.Prompt ?? string.Empty,
             FileName: fileName,
             PublicUrl: publicUrl,
             DurationSeconds: seconds,
+            Size: size,
+            AspectRatio: VideoSizes.AspectFor(size),
+            GenerationTimeMs: elapsedMs,
+            EstimatedCost: CostFor(seconds),
             Status: "Completed",
-            CreatedAt: DateTime.UtcNow,
-            AspectRatio: request.AspectRatio);
+            CreatedAt: DateTime.UtcNow);
     }
 
     /// <summary>
-    /// Video-to-video edit. NOTE: the Sora /v1/videos API cannot ingest an uploaded
-    /// video's pixels (its <c>input_reference</c> is image-only, and remix only works on
-    /// Sora-generated clips). So we generate a fresh clip guided by the edit prompt at the
-    /// source's (or the requested) aspect ratio. The uploaded source is stored + referenced
-    /// for provenance. Swap in a real video-to-video call here once the API supports it.
+    /// Video-to-video edit. NOTE: the Sora /v1/videos API cannot ingest an uploaded video's
+    /// pixels (input_reference is image-only). So we generate a fresh clip guided by the edit
+    /// prompt at the source's (or requested) aspect ratio. The uploaded source stays in memory
+    /// for ratio detection. Swap in a real video-to-video call here when the API supports it.
     /// </summary>
-    public async Task<VideoEditResult> EditVideoAsync(EditVideoRequest request, CancellationToken ct)
+    public async Task<VideoResult> EditVideoAsync(EditVideoRequest request, CancellationToken ct)
     {
-        var model = ResolveModel(request.Model);
-        var effectiveAspect = request.RequestedAspectRatio
-            ?? (request.DetectedAspectRatio is null or "unknown" ? null : request.DetectedAspectRatio);
-        var size = SizeForAspect(effectiveAspect);
+        // Requested output size, or — when preserving — derive a 720p size from the detected source ratio.
+        var size = request.Size is { Length: > 0 }
+            ? VideoSizes.Snap(request.Size)
+            : VideoSizes.SizeForAspect(request.DetectedAspectRatio);
+        var model = ModelFor(request.Model, size);
         var seconds = SnapDuration(request.DurationSeconds);
 
         logger.LogInformation(
-            "Video edit start: sourceFile={Source} requestedAspect={Requested} detectedAspect={Detected} effectiveAspect={Effective} size={Size} seconds={Seconds} sourceBytes={Bytes}",
-            request.OriginalFileName, request.RequestedAspectRatio, request.DetectedAspectRatio,
-            effectiveAspect, size, seconds, request.VideoBytes.Length);
+            "[OpenAI] Video edit start: sourceFile={Source} requestedSize={Requested} detectedAspect={Detected} size={Size} seconds={Seconds} sourceBytes={Bytes}",
+            request.OriginalFileName, request.Size, request.DetectedAspectRatio, size, seconds, request.VideoBytes.Length);
 
-        var createPayload = new
-        {
-            model,
-            prompt = request.Prompt,
-            seconds = seconds.ToString(),
-            size,
-        };
-
+        var createPayload = new { model, prompt = request.Prompt, seconds = seconds.ToString(), size };
         var (id, fileName, publicUrl, elapsedMs) = await RunVideoJobAsync(createPayload, "edit", ct);
 
-        return new VideoEditResult(
+        return new VideoResult(
             Id: id,
+            Provider: Provider,
             Model: model,
+            Prompt: request.Prompt,
             FileName: fileName,
             PublicUrl: publicUrl,
-            EffectiveAspect: effectiveAspect,
             DurationSeconds: seconds,
-            GenerationTimeMs: elapsedMs);
+            Size: size,
+            AspectRatio: VideoSizes.AspectFor(size),
+            GenerationTimeMs: elapsedMs,
+            EstimatedCost: CostFor(seconds),
+            Status: "Completed",
+            CreatedAt: DateTime.UtcNow);
     }
 
-    /// <summary>
-    /// Shared job runner: create -> poll to completion -> download -> save MP4.
-    /// Returns the new local file id, name, public URL and elapsed time.
-    /// </summary>
+    /// <summary>Shared job runner: create -> poll to completion -> download -> save MP4.</summary>
     private async Task<(Guid Id, string FileName, string PublicUrl, long ElapsedMs)> RunVideoJobAsync(
         object createPayload, string context, CancellationToken ct)
     {
         var sw = Stopwatch.StartNew();
 
-        // 1. Create the job.
         using var createContent = new StringContent(
             JsonSerializer.Serialize(createPayload), Encoding.UTF8, "application/json");
 
@@ -124,7 +114,7 @@ public sealed class OpenAiVideoService : IVideoGenerationService
 
         if (!createResponse.IsSuccessStatusCode)
         {
-            logger.LogError("Video job creation failed ({Context}): {Status} {Reason}\n{Body}",
+            logger.LogError("[OpenAI] Video job creation failed ({Context}): {Status} {Reason}\n{Body}",
                 context, (int)createResponse.StatusCode, createResponse.ReasonPhrase, createRaw);
             throw new InvalidOperationException(
                 $"OpenAI video create error: {(int)createResponse.StatusCode} {createResponse.ReasonPhrase}\n{createRaw}");
@@ -134,14 +124,13 @@ public sealed class OpenAiVideoService : IVideoGenerationService
         if (string.IsNullOrWhiteSpace(jobId))
             throw new InvalidOperationException($"OpenAI video response did not include a job id.\n{createRaw}");
 
-        logger.LogInformation("Video job created ({Context}): jobId={JobId} status={Status}", context, jobId, status);
+        logger.LogInformation("[OpenAI] Video job created ({Context}): jobId={JobId} status={Status}", context, jobId, status);
 
-        // 2. Poll until terminal.
         while (!IsTerminal(status))
         {
             if (sw.Elapsed > MaxWait)
             {
-                logger.LogError("Video job {JobId} timed out after {Elapsed}s (last status={Status})",
+                logger.LogError("[OpenAI] Video job {JobId} timed out after {Elapsed}s (last status={Status})",
                     jobId, (int)sw.Elapsed.TotalSeconds, status);
                 throw new TimeoutException($"Video generation timed out after {MaxWait.TotalMinutes} minutes.");
             }
@@ -153,7 +142,7 @@ public sealed class OpenAiVideoService : IVideoGenerationService
 
             if (!pollResponse.IsSuccessStatusCode)
             {
-                logger.LogError("Video job poll failed: {Status} {Reason}\n{Body}",
+                logger.LogError("[OpenAI] Video job poll failed: {Status} {Reason}\n{Body}",
                     (int)pollResponse.StatusCode, pollResponse.ReasonPhrase, pollRaw);
                 throw new InvalidOperationException(
                     $"OpenAI video poll error: {(int)pollResponse.StatusCode} {pollResponse.ReasonPhrase}\n{pollRaw}");
@@ -162,22 +151,21 @@ public sealed class OpenAiVideoService : IVideoGenerationService
             string? error;
             int progress;
             (_, status, progress, error) = ParseVideoJob(pollRaw);
-            logger.LogInformation("Video job {JobId} polling: status={Status} progress={Progress}% elapsed={Elapsed}s",
+            logger.LogInformation("[OpenAI] Video job {JobId} polling: status={Status} progress={Progress}% elapsed={Elapsed}s",
                 jobId, status, progress, (int)sw.Elapsed.TotalSeconds);
 
             if (string.Equals(status, "failed", StringComparison.OrdinalIgnoreCase))
             {
-                logger.LogError("Video job {JobId} failed: {Error}\n{Body}", jobId, error, pollRaw);
+                logger.LogError("[OpenAI] Video job {JobId} failed: {Error}\n{Body}", jobId, error, pollRaw);
                 throw new InvalidOperationException($"OpenAI video generation failed: {error ?? "unknown error"}");
             }
         }
 
-        // 3. Download the rendered MP4.
         using var contentResponse = await httpClient.GetAsync($"videos/{jobId}/content", ct);
         if (!contentResponse.IsSuccessStatusCode)
         {
             var body = await contentResponse.Content.ReadAsStringAsync(ct);
-            logger.LogError("Video content download failed: {Status} {Reason}\n{Body}",
+            logger.LogError("[OpenAI] Video content download failed: {Status} {Reason}\n{Body}",
                 (int)contentResponse.StatusCode, contentResponse.ReasonPhrase, body);
             throw new InvalidOperationException(
                 $"OpenAI video download error: {(int)contentResponse.StatusCode} {contentResponse.ReasonPhrase}\n{body}");
@@ -185,7 +173,6 @@ public sealed class OpenAiVideoService : IVideoGenerationService
 
         var bytes = await contentResponse.Content.ReadAsByteArrayAsync(ct);
 
-        // 4. Save locally to wwwroot/generated/videos/{guid}.mp4.
         var id = Guid.NewGuid();
         var fileName = $"{id:N}.mp4";
         var folder = Path.Combine(env.WebRootPath ?? "wwwroot", "generated", "videos");
@@ -194,7 +181,7 @@ public sealed class OpenAiVideoService : IVideoGenerationService
 
         sw.Stop();
         logger.LogInformation(
-            "Video job completed ({Context}): jobId={JobId} file={FileName} bytes={Bytes} generationTimeMs={Elapsed}",
+            "[OpenAI] Video job completed ({Context}): jobId={JobId} file={FileName} bytes={Bytes} generationTimeMs={Elapsed}",
             context, jobId, fileName, bytes.Length, sw.ElapsedMilliseconds);
 
         return (id, fileName, $"/generated/videos/{fileName}", sw.ElapsedMilliseconds);
@@ -225,19 +212,21 @@ public sealed class OpenAiVideoService : IVideoGenerationService
         string.Equals(status, "completed", StringComparison.OrdinalIgnoreCase)
         || string.Equals(status, "failed", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Maps the prototype "sora" alias to a real OpenAI model id; passes others through.</summary>
-    private static string ResolveModel(string? model) =>
-        string.IsNullOrWhiteSpace(model) || model.Equals("sora", StringComparison.OrdinalIgnoreCase)
-            ? "sora-2"
-            : model;
+    /// <summary>Rough prototype cost estimate for Sora (~$0.10 per generated second).</summary>
+    private static decimal CostFor(int seconds) => 0.10m * seconds;
 
-    /// <summary>Sora renders landscape or portrait HD. Map the requested aspect ratio to a supported size.</summary>
-    private static string SizeForAspect(string? aspect) => aspect switch
+    /// <summary>
+    /// Resolve the model for a given size: 1080p sizes require sora-2-pro; everything else
+    /// uses sora-2 (the "sora" alias / blank also map to sora-2). An explicit *-pro request is honored.
+    /// </summary>
+    private static string ModelFor(string? requested, string size)
     {
-        "9:16" => "720x1280",
-        "1:1" => "1280x720", // Sora has no square output — fall back to landscape
-        _ => "1280x720",      // 16:9 / unknown
-    };
+        if (VideoSizes.Is1080p(size))
+            return "sora-2-pro";
+        return string.IsNullOrWhiteSpace(requested) || requested.Equals("sora", StringComparison.OrdinalIgnoreCase)
+            ? "sora-2"
+            : requested;
+    }
 
     /// <summary>Sora accepts discrete durations; snap the request to the nearest supported value.</summary>
     private static int SnapDuration(int seconds)
