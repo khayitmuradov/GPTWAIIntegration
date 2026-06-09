@@ -30,7 +30,10 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowFrontend", policy =>
     {
-        policy.WithOrigins("http://localhost:4200", "https://localhost:4200")
+        policy.WithOrigins(
+                "http://localhost:4200",
+                "https://localhost:4200",
+                "https://genuine-puffpuff-bece38.netlify.app")
             .AllowAnyMethod()
             .AllowAnyHeader();
     });
