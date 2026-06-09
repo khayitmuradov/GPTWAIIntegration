@@ -17,22 +17,23 @@ namespace GPTW.Plus.Api.Services;
 public sealed class NanoBananaVideoService : IVideoGenerationService
 {
     private const VideoProvider Provider = VideoProvider.NanoBanana;
+    private const string Bucket = "videos";
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(8);
     private static readonly TimeSpan MaxWait = TimeSpan.FromMinutes(10);
 
     private readonly HttpClient httpClient;
-    private readonly IWebHostEnvironment env;
+    private readonly SupabaseStorageService storage;
     private readonly ILogger<NanoBananaVideoService> logger;
     private readonly string model;
 
     public NanoBananaVideoService(
         HttpClient httpClient,
-        IWebHostEnvironment env,
+        SupabaseStorageService storage,
         IConfiguration config,
         ILogger<NanoBananaVideoService> logger)
     {
         this.httpClient = httpClient;
-        this.env = env;
+        this.storage = storage;
         this.logger = logger;
         this.model = config["NanoBanana:VideoModel"] ?? "veo-3.0-generate-001";
     }
@@ -208,19 +209,17 @@ public sealed class NanoBananaVideoService : IVideoGenerationService
             throw new InvalidOperationException($"NanoBanana Veo returned no video. {reason}");
         }
 
-        // 4. Save the MP4 locally.
+        // 4. Upload the MP4 to Supabase Storage.
         var id = Guid.NewGuid();
-        var fileName = $"{id:N}.mp4";
-        var folder = Path.Combine(env.WebRootPath ?? "wwwroot", "generated", "videos");
-        Directory.CreateDirectory(folder);
-        await File.WriteAllBytesAsync(Path.Combine(folder, fileName), bytes, ct);
+        var publicUrl = await storage.UploadBytesAsync(bytes, ".mp4", "video/mp4", Bucket);
+        var fileName = publicUrl.Split('/').Last();
 
         sw.Stop();
         logger.LogInformation(
             "[NanoBanana] Veo job completed ({Context}): operation={Operation} file={FileName} bytes={Bytes} generationTimeMs={Elapsed}",
             context, operationName, fileName, bytes.Length, sw.ElapsedMilliseconds);
 
-        return (id, fileName, $"/generated/videos/{fileName}", sw.ElapsedMilliseconds);
+        return (id, fileName, publicUrl, sw.ElapsedMilliseconds);
     }
 
     /// <summary>

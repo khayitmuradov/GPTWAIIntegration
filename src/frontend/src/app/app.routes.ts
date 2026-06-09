@@ -29,6 +29,12 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/social-posts/post-details/post-details').then((m) => m.PostDetails),
       },
+      {
+        path: 'videos/:id',
+        title: 'Video Details · AI Workspace',
+        loadComponent: () =>
+          import('./features/social-posts/video-details/video-details').then((m) => m.VideoDetails),
+      },
     ],
   },
   { path: '**', redirectTo: '' },

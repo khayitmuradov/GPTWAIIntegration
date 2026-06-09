@@ -1,8 +1,9 @@
 namespace GPTW.Plus.Api.Models;
 
 /// <summary>
-/// Unified view over generated_images + generated_texts for the Kanban dashboard.
-/// Not a table — projected on demand from the existing entities.
+/// Unified view over generated_images + generated_texts + generated_videos for the Kanban
+/// dashboard. Not a table — projected on demand from the existing entities. Video-specific
+/// fields are trailing/optional so image and text projections are unaffected.
 /// </summary>
 public sealed record SocialPostItem(
     Guid Id,
@@ -20,4 +21,8 @@ public sealed record SocialPostItem(
     string? Size,
     string? Quality,
     DateTime CreatedAt,
-    DateTime UpdatedAt);
+    DateTime UpdatedAt,
+    string? VideoUrl = null,
+    int? DurationSeconds = null,
+    string? AspectRatio = null,
+    bool IsEdit = false);

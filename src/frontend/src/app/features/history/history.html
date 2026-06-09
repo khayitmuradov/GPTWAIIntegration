@@ -26,6 +26,16 @@
     <button
       class="tab"
       role="tab"
+      [class.active]="tab() === 'videos'"
+      [attr.aria-selected]="tab() === 'videos'"
+      (click)="setTab('videos')"
+    >
+      <app-icon name="video" [size]="17" /> Videos
+      <span class="tab__count">{{ videoRecords().length }}</span>
+    </button>
+    <button
+      class="tab"
+      role="tab"
       [class.active]="tab() === 'texts'"
       [attr.aria-selected]="tab() === 'texts'"
       (click)="setTab('texts')"
@@ -41,7 +51,9 @@
       <span class="stat__icon"><app-icon name="cube" [size]="18" /></span>
       <div>
         <p class="stat__value">{{ stats().count }}</p>
-        <p class="stat__label">{{ tab() === 'images' ? 'Total images' : 'Total texts' }}</p>
+        <p class="stat__label">
+          {{ tab() === 'images' ? 'Total images' : tab() === 'videos' ? 'Total videos' : 'Total texts' }}
+        </p>
       </div>
     </div>
     <div class="stat">
@@ -67,12 +79,12 @@
       <input
         class="search__input"
         type="search"
-        [placeholder]="tab() === 'images' ? 'Search prompts…' : 'Search briefs or copy…'"
+        [placeholder]="tab() === 'texts' ? 'Search briefs or copy…' : 'Search prompts…'"
         [ngModel]="search()"
         (ngModelChange)="search.set($event)"
       />
     </div>
-    @if (tab() === 'images') {
+    @if (showProviderFilter()) {
       <div class="filters">
         <button
           class="filter-chip"
@@ -110,12 +122,20 @@
     </div>
   } @else if (isEmpty()) {
     <app-empty-state
-      [icon]="tab() === 'images' ? 'history' : 'text'"
-      [title]="tab() === 'images' ? 'No image generations yet' : 'No text generations yet'"
+      [icon]="tab() === 'texts' ? 'text' : tab() === 'videos' ? 'video' : 'history'"
+      [title]="
+        tab() === 'images'
+          ? 'No image generations yet'
+          : tab() === 'videos'
+            ? 'No video generations yet'
+            : 'No text generations yet'
+      "
       [message]="
         tab() === 'images'
           ? 'Once you generate, compare or edit images, every run will be logged here.'
-          : 'Once you generate campaign copy, every run will be logged here with full metrics.'
+          : tab() === 'videos'
+            ? 'Once you generate, compare or edit videos, every run will be logged here.'
+            : 'Once you generate campaign copy, every run will be logged here with full metrics.'
       "
     />
   } @else if (activeCount() === 0) {
@@ -126,6 +146,8 @@
     />
   } @else if (tab() === 'images') {
     <app-history-table [records]="filteredImages()" (rowClick)="openImage($event)" />
+  } @else if (tab() === 'videos') {
+    <app-video-history-table [records]="filteredVideos()" (rowClick)="openVideo($event)" />
   } @else {
     <app-text-history-table [records]="filteredTexts()" (rowClick)="openText($event)" />
   }

@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import {
   CdkDragDrop,
@@ -10,7 +10,7 @@ import { SocialPostsApiService } from '../../core/api/social-posts-api.service';
 import { KANBAN_COLUMNS, KanbanColumnDef, SocialPostItem } from '../../core/models/social-post.models';
 import { ToastService } from '../../core/services/toast.service';
 import { Button } from '../../shared/ui/button/button';
-import { Icon } from '../../shared/ui/icon/icon';
+import { Icon, IconName } from '../../shared/ui/icon/icon';
 import { Spinner } from '../../shared/ui/spinner/spinner';
 import { EmptyState } from '../../shared/ui/empty-state/empty-state';
 import { PostCard } from './post-card/post-card';
@@ -18,6 +18,14 @@ import { PostCard } from './post-card/post-card';
 interface KanbanColumn {
   def: KanbanColumnDef;
   items: SocialPostItem[];
+}
+
+type TypeFilter = 'all' | 'image' | 'video' | 'text';
+
+interface FilterChip {
+  id: TypeFilter;
+  label: string;
+  icon: IconName;
 }
 
 @Component({
@@ -36,8 +44,20 @@ export class SocialPosts {
   protected readonly error = signal<string | null>(null);
   protected readonly totalCount = signal(0);
 
+  protected readonly filters: FilterChip[] = [
+    { id: 'all', label: 'All', icon: 'layout' },
+    { id: 'image', label: 'Images', icon: 'image' },
+    { id: 'video', label: 'Videos', icon: 'video' },
+    { id: 'text', label: 'Texts', icon: 'text' },
+  ];
+  protected readonly typeFilter = signal<TypeFilter>('all');
+  protected readonly counts = signal<Record<TypeFilter, number>>({ all: 0, image: 0, video: 0, text: 0 });
+
   protected readonly board: KanbanColumn[] = KANBAN_COLUMNS.map((def) => ({ def, items: [] }));
   protected readonly listIds = this.board.map((c) => `list-${c.def.key}`);
+
+  /** All loaded items (the board shows a type-filtered view of these). */
+  private allItems: SocialPostItem[] = [];
 
   // Guards the card click so a drag doesn't also trigger navigation.
   private dragging = false;
@@ -52,8 +72,15 @@ export class SocialPosts {
 
     this.api.getAll().subscribe({
       next: (items) => {
-        this.distribute(items ?? []);
-        this.totalCount.set(items?.length ?? 0);
+        this.allItems = items ?? [];
+        this.totalCount.set(this.allItems.length);
+        this.counts.set({
+          all: this.allItems.length,
+          image: this.allItems.filter((i) => i.type === 'image').length,
+          video: this.allItems.filter((i) => i.type === 'video').length,
+          text: this.allItems.filter((i) => i.type === 'text').length,
+        });
+        this.applyFilter();
         this.loading.set(false);
       },
       error: () => {
@@ -61,6 +88,17 @@ export class SocialPosts {
         this.loading.set(false);
       },
     });
+  }
+
+  protected setTypeFilter(filter: TypeFilter): void {
+    this.typeFilter.set(filter);
+    this.applyFilter();
+  }
+
+  private applyFilter(): void {
+    const filter = this.typeFilter();
+    const items = filter === 'all' ? this.allItems : this.allItems.filter((i) => i.type === filter);
+    this.distribute(items);
   }
 
   private distribute(items: SocialPostItem[]): void {
@@ -82,12 +120,13 @@ export class SocialPosts {
     setTimeout(() => (this.dragging = false), 0);
   }
 
-  /** Open the metadata details page (ignored if the interaction was a drag). */
+  /** Open the details page (ignored if the interaction was a drag). Videos get their own route. */
   protected open(item: SocialPostItem): void {
     if (this.dragging) {
       return;
     }
-    this.router.navigate(['/social-posts', item.id]);
+    const route = item.type === 'video' ? ['/videos', item.id] : ['/social-posts', item.id];
+    this.router.navigate(route);
   }
 
   protected drop(event: CdkDragDrop<SocialPostItem[]>, target: KanbanColumn): void {

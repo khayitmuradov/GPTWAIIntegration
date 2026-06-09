@@ -4,6 +4,13 @@
       <img [src]="imageUrl()" [alt]="item().prompt" loading="lazy" />
     }
   </div>
+} @else if (item().type === 'video') {
+  <div class="card__media card__media--video">
+    @if (videoUrl()) {
+      <video [src]="videoUrl()" preload="metadata" muted playsinline></video>
+    }
+    <span class="card__play"><app-icon name="video" [size]="16" /></span>
+  </div>
 } @else {
   <div class="card__textbody" [title]="item().generatedText || ''">{{ item().generatedText }}</div>
 }

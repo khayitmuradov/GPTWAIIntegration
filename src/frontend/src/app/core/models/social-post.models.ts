@@ -1,7 +1,7 @@
-/** Unified Kanban item from GET /api/social-posts (image or text). */
+/** Unified Kanban item from GET /api/social-posts (image, text or video). */
 export interface SocialPostItem {
   id: string;
-  type: 'image' | 'text';
+  type: 'image' | 'text' | 'video';
   status: string;
   prompt: string;
   provider: string;
@@ -16,6 +16,11 @@ export interface SocialPostItem {
   quality?: string | null;
   createdAt: string;
   updatedAt?: string;
+  // Video-specific
+  videoUrl?: string | null;
+  durationSeconds?: number | null;
+  aspectRatio?: string | null;
+  isEdit?: boolean;
 }
 
 /** Backend ContentStatus values (the source of truth). */

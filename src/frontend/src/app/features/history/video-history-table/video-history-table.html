@@ -1,0 +1,46 @@
+<div class="table-wrap">
+  <table class="htable">
+    <thead>
+      <tr>
+        <th class="htable__img-col">Preview</th>
+        <th>Type</th>
+        <th>Prompt</th>
+        <th>Provider</th>
+        <th>Model</th>
+        <th class="num">Time</th>
+        <th class="num">Est. cost</th>
+        <th>Created</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of rows(); track row.id) {
+        <tr class="htable__row" (click)="rowClick.emit(row)" title="Open video details">
+          <td class="htable__img-col">
+            <div class="thumb">
+              @if (row.src) {
+                <video [src]="row.src" preload="metadata" muted playsinline></video>
+              }
+            </div>
+          </td>
+          <td>
+            @if (row.isEdit) {
+              <app-badge tone="brand">{{ row.typeLabel }}</app-badge>
+            } @else {
+              <app-badge>{{ row.typeLabel }}</app-badge>
+            }
+          </td>
+          <td class="htable__prompt">
+            <span class="cell-clamp" [title]="row.prompt">{{ row.prompt }}</span>
+          </td>
+          <td>
+            <app-badge [color]="row.accent" [dot]="true">{{ row.providerLabel }}</app-badge>
+          </td>
+          <td><code class="mono">{{ row.model }}</code></td>
+          <td class="num">{{ row.timeLabel }}</td>
+          <td class="num">{{ row.costLabel }}</td>
+          <td class="muted">{{ row.createdAt | date: 'MMM d, y · HH:mm' }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

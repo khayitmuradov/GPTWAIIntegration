@@ -9,6 +9,55 @@
   font-size: 2rem;
 }
 
+// ---------------- Type filter ----------------
+.post-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $space-2;
+  margin-bottom: $space-6;
+}
+
+.post-filter__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: $space-2;
+  padding: $space-2 $space-4;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  font-weight: 600;
+  transition: background $dur $ease, color $dur $ease, border-color $dur $ease;
+
+  &:hover {
+    color: var(--text-primary);
+    border-color: var(--accent);
+  }
+
+  &.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+}
+
+.post-filter__count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 5px;
+  background: var(--bg-active);
+  color: var(--text-secondary);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.post-filter__chip.active .post-filter__count {
+  background: var(--accent);
+  color: #fff;
+}
+
 // ---------------- Board ----------------
 // Open editorial columns separated by hairline dividers (no boxed cards).
 .board {

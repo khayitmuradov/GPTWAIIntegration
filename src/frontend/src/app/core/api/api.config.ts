@@ -23,6 +23,7 @@ export const ENDPOINTS = {
 export const STATUS_ENDPOINTS = {
   image: (id: string) => `${environment.apiBaseUrl}/api/images/${id}/status`,
   text: (id: string) => `${environment.apiBaseUrl}/api/texts/${id}/status`,
+  video: (id: string) => `${environment.apiBaseUrl}/api/videos/${id}/status`,
 } as const;
 
 /**

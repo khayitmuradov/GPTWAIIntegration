@@ -36,3 +36,24 @@ export interface TextRecord {
   createdAt: string;
   updatedAt?: string;
 }
+
+/** A persisted video generation, from GET /api/videos/history. */
+export interface VideoRecord {
+  id: string;
+  provider: string;
+  prompt: string;
+  model: string;
+  fileName: string;
+  publicUrl: string;
+  durationSeconds: number;
+  size?: string | null;
+  quality?: string | null;
+  aspectRatio?: string | null;
+  isEdit: boolean;
+  isComparisonResult: boolean;
+  generationTimeMs: number;
+  estimatedCost: number;
+  status?: string;
+  createdAt: string;
+  updatedAt?: string;
+}

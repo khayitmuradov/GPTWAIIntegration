@@ -25,6 +25,31 @@
     width: 100%;
     height: auto;
   }
+
+  video {
+    display: block;
+    width: 100%;
+    height: auto;
+    background: #000;
+  }
+}
+
+// Video preview: first frame + a small play badge (no controls / no autoplay).
+.card__media--video {
+  position: relative;
+}
+
+.card__play {
+  position: absolute;
+  bottom: $space-2;
+  right: $space-2;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  background: rgba(17, 19, 28, 0.72);
+  color: #fff;
+  pointer-events: none;
 }
 
 // Text posts: the generated copy is the content, shown as-is.

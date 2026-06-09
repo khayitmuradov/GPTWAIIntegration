@@ -13,15 +13,16 @@ namespace GPTW.Plus.Api.Services;
 public sealed class NanoBananaImageService : IImageGenerationService
 {
     private const string ProviderName = "NanoBanana";
+    private const string Bucket = "images";
 
     private readonly HttpClient httpClient;
-    private readonly IWebHostEnvironment env;
+    private readonly SupabaseStorageService storage;
     private readonly string model;
 
-    public NanoBananaImageService(HttpClient httpClient, IWebHostEnvironment env, IConfiguration config)
+    public NanoBananaImageService(HttpClient httpClient, SupabaseStorageService storage, IConfiguration config)
     {
         this.httpClient = httpClient;
-        this.env = env;
+        this.storage = storage;
         this.model = config["NanoBanana:Model"] ?? "gemini-2.5-flash-image";
     }
 
@@ -145,13 +146,16 @@ public sealed class NanoBananaImageService : IImageGenerationService
 
     private async Task<(string FileName, string PublicUrl)> SaveImageAsync(byte[] bytes, string ext, CancellationToken ct)
     {
-        var fileId = Guid.NewGuid().ToString("N");
-        var fileName = $"{fileId}{ext}";
-        var folder = Path.Combine(env.WebRootPath ?? "wwwroot", "generated");
-        Directory.CreateDirectory(folder);
-        await File.WriteAllBytesAsync(Path.Combine(folder, fileName), bytes, ct);
-        return (fileName, $"/generated/{fileName}");
+        var publicUrl = await storage.UploadBytesAsync(bytes, ext, ContentTypeFor(ext), Bucket);
+        return (publicUrl.Split('/').Last(), publicUrl);
     }
+
+    private static string ContentTypeFor(string ext) => ext switch
+    {
+        ".jpg" => "image/jpeg",
+        ".webp" => "image/webp",
+        _ => "image/png",
+    };
 
     private static string ExtensionFor(string? mimeType) => mimeType switch
     {

@@ -136,6 +136,17 @@
   }
 }
 
+.preview__video {
+  border: 1px solid var(--border);
+  background: #000;
+
+  video {
+    display: block;
+    width: 100%;
+    max-height: 72vh;
+  }
+}
+
 .preview__original {
   display: flex;
   flex-direction: column;

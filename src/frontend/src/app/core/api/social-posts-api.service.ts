@@ -21,7 +21,11 @@ export class SocialPostsApiService {
   /** Routes the status update to the correct endpoint based on item type. */
   updateStatus(item: SocialPostItem, status: ContentStatus): Observable<unknown> {
     const url =
-      item.type === 'text' ? STATUS_ENDPOINTS.text(item.id) : STATUS_ENDPOINTS.image(item.id);
+      item.type === 'text'
+        ? STATUS_ENDPOINTS.text(item.id)
+        : item.type === 'video'
+          ? STATUS_ENDPOINTS.video(item.id)
+          : STATUS_ENDPOINTS.image(item.id);
     return this.http.patch(url, { status });
   }
 }

@@ -23,6 +23,9 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(
         builder.Configuration.GetConnectionString("DefaultConnection")));
 
+// Supabase Storage replaces local wwwroot file storage for generated media + uploads.
+builder.Services.AddScoped<SupabaseStorageService>();
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowFrontend", policy =>
@@ -234,7 +237,7 @@ app.MapPost("/api/images/edit", async (
     [FromForm] string? quality,
     OpenAiImageService openAiService,
     NanoBananaImageService nanoBananaService,
-    IWebHostEnvironment env,
+    SupabaseStorageService storage,
     AppDbContext db,
     CancellationToken ct) =>
 {
@@ -242,7 +245,7 @@ app.MapPost("/api/images/edit", async (
         return Results.BadRequest("Prompt is required.");
 
     var (bytes, originalName, contentType, originalUrl, error) =
-        await ReadAndSaveUploadAsync(image, env, ct);
+        await ReadAndSaveUploadAsync(image, storage, ct);
     if (error is not null)
         return error;
 
@@ -280,7 +283,7 @@ app.MapPost("/api/images/edit/compare", async (
     [FromForm] string? quality,
     OpenAiImageService openAiService,
     NanoBananaImageService nanoBananaService,
-    IWebHostEnvironment env,
+    SupabaseStorageService storage,
     AppDbContext db,
     CancellationToken ct) =>
 {
@@ -288,7 +291,7 @@ app.MapPost("/api/images/edit/compare", async (
         return Results.BadRequest("Prompt is required.");
 
     var (bytes, originalName, contentType, originalUrl, error) =
-        await ReadAndSaveUploadAsync(image, env, ct);
+        await ReadAndSaveUploadAsync(image, storage, ct);
     if (error is not null)
         return error;
 
@@ -727,22 +730,24 @@ app.MapGet("/api/videos/history", async (AppDbContext db, CancellationToken ct) 
     return Results.Ok(items);
 });
 
-// Unified Kanban feed: images + texts in one newest-first array.
+// Unified Kanban feed: images + texts + videos in one newest-first array.
 app.MapGet("/api/social-posts", async (AppDbContext db, CancellationToken ct) =>
 {
     var images = await db.GeneratedImages.AsNoTracking().ToListAsync(ct);
     var texts = await db.GeneratedTexts.AsNoTracking().ToListAsync(ct);
+    var videos = await db.GeneratedVideos.AsNoTracking().ToListAsync(ct);
 
     var items = images
         .Select(MapImageItem)
         .Concat(texts.Select(MapTextItem))
+        .Concat(videos.Select(MapVideoItem))
         .OrderByDescending(x => x.CreatedAt)
         .ToList();
 
     return Results.Ok(items);
 });
 
-// Single unified item (image or text) for the details page / deep-linking.
+// Single unified item (image, text or video) for the details page / deep-linking.
 app.MapGet("/api/social-posts/{id:guid}", async (Guid id, AppDbContext db, CancellationToken ct) =>
 {
     var image = await db.GeneratedImages.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
@@ -752,6 +757,10 @@ app.MapGet("/api/social-posts/{id:guid}", async (Guid id, AppDbContext db, Cance
     var text = await db.GeneratedTexts.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
     if (text is not null)
         return Results.Ok(MapTextItem(text));
+
+    var video = await db.GeneratedVideos.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
+    if (video is not null)
+        return Results.Ok(MapVideoItem(video));
 
     return Results.NotFound();
 });
@@ -769,9 +778,9 @@ app.MapGet("/health", () => Results.Ok(new { status = "healthy" }))
 app.Run();
 
 
-// Validates and persists an uploaded image, returning its bytes + public URL.
+// Validates an uploaded image, uploads it to Supabase Storage, and returns its bytes + public URL.
 static async Task<(byte[] Bytes, string FileName, string ContentType, string Url, IResult? Error)>
-    ReadAndSaveUploadAsync(IFormFile? image, IWebHostEnvironment env, CancellationToken ct)
+    ReadAndSaveUploadAsync(IFormFile? image, SupabaseStorageService storage, CancellationToken ct)
 {
     if (image is null || image.Length == 0)
         return (default!, default!, default!, default!, Results.BadRequest("An image file is required."));
@@ -793,12 +802,9 @@ static async Task<(byte[] Bytes, string FileName, string ContentType, string Url
     if (string.IsNullOrWhiteSpace(ext))
         ext = ".png";
 
-    var savedName = $"{Guid.NewGuid():N}-original{ext}";
-    var folder = Path.Combine(env.WebRootPath ?? "wwwroot", "uploads");
-    Directory.CreateDirectory(folder);
-    await File.WriteAllBytesAsync(Path.Combine(folder, savedName), bytes, ct);
+    var url = await storage.UploadBytesAsync(bytes, ext, image.ContentType, "images");
 
-    return (bytes, image.FileName, image.ContentType, $"/uploads/{savedName}", null);
+    return (bytes, image.FileName, image.ContentType, url, null);
 }
 
 // Validates an uploaded source video and reads it into memory (never written to disk —
@@ -1043,3 +1049,25 @@ static SocialPostItem MapTextItem(GeneratedText x) => new(
     Quality: null,
     CreatedAt: x.CreatedAt,
     UpdatedAt: x.UpdatedAt);
+
+static SocialPostItem MapVideoItem(GeneratedVideo x) => new(
+    Id: x.Id,
+    Type: "video",
+    Status: x.Status.ToString(),
+    Prompt: x.Prompt,
+    Provider: x.Provider,
+    Model: x.Model,
+    ImageUrl: null,
+    OriginalImageUrl: null,
+    GeneratedText: null,
+    GenerationTimeMs: x.GenerationTimeMs,
+    EstimatedCost: x.EstimatedCost,
+    IsComparisonResult: x.IsComparisonResult,
+    Size: x.Size,
+    Quality: x.Quality,
+    CreatedAt: x.CreatedAt,
+    UpdatedAt: x.UpdatedAt,
+    VideoUrl: x.PublicUrl,
+    DurationSeconds: x.DurationSeconds,
+    AspectRatio: x.AspectRatio,
+    IsEdit: x.IsEdit);

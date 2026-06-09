@@ -8,13 +8,15 @@ namespace GPTW.Plus.Api.Services;
 
 public sealed class OpenAiImageService : IImageGenerationService
 {
-    private readonly HttpClient httpClient;
-    private readonly IWebHostEnvironment env;
+    private const string Bucket = "images";
 
-    public OpenAiImageService(HttpClient httpClient, IWebHostEnvironment env)
+    private readonly HttpClient httpClient;
+    private readonly SupabaseStorageService storage;
+
+    public OpenAiImageService(HttpClient httpClient, SupabaseStorageService storage)
     {
         this.httpClient = httpClient;
-        this.env = env;
+        this.storage = storage;
     }
 
     public async Task<GenerateImageResponse> GenerateImageAsync(GenerateImageRequest request, CancellationToken ct)
@@ -54,22 +56,16 @@ public sealed class OpenAiImageService : IImageGenerationService
 
         var bytes = Convert.FromBase64String(firstImage.B64Json);
 
-        var fileId = Guid.NewGuid().ToString("N");
-        var fileName = $"{fileId}.png";
-        var folder = Path.Combine(env.WebRootPath ?? "wwwroot", "generated");
-
-        Directory.CreateDirectory(folder);
-
-        var fullPath = Path.Combine(folder, fileName);
-        await File.WriteAllBytesAsync(fullPath, bytes, ct);
+        var publicUrl = await storage.UploadBytesAsync(bytes, ".png", "image/png", Bucket);
+        var fileName = publicUrl.Split('/').Last();
 
         return new GenerateImageResponse(
-            ImageId: fileId,
+            ImageId: Path.GetFileNameWithoutExtension(fileName),
             Provider: "OpenAI",
             Model: request.Model ?? "gpt-image-2",
             Prompt: request.Prompt,
             FileName: fileName,
-            PublicUrl: $"https://localhost:7210/generated/{fileName}"
+            PublicUrl: publicUrl
         );
     }
 
@@ -115,17 +111,13 @@ public sealed class OpenAiImageService : IImageGenerationService
 
         var bytes = Convert.FromBase64String(firstImage.B64Json);
 
-        var fileId = Guid.NewGuid().ToString("N");
-        var fileName = $"{fileId}.png";
-        var folder = Path.Combine(env.WebRootPath ?? "wwwroot", "generated");
-        Directory.CreateDirectory(folder);
-        await File.WriteAllBytesAsync(Path.Combine(folder, fileName), bytes, ct);
+        var publicUrl = await storage.UploadBytesAsync(bytes, ".png", "image/png", Bucket);
+        var fileName = publicUrl.Split('/').Last();
 
         stopwatch.Stop();
-        var publicUrl = $"/generated/{fileName}";
 
         return new EditImageResponse(
-            ImageId: fileId,
+            ImageId: Path.GetFileNameWithoutExtension(fileName),
             Provider: "OpenAI",
             Model: model,
             Prompt: request.Prompt,

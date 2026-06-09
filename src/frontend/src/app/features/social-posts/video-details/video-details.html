@@ -1,0 +1,117 @@
+<div class="page details">
+  <button class="back" (click)="back()">
+    <app-icon name="arrow-right" [size]="16" /> <span>Back to Social Posts</span>
+  </button>
+
+  @if (loading()) {
+    <div class="state"><app-spinner [size]="30" /><p>Loading video…</p></div>
+  } @else if (error() || !item()) {
+    <div class="state state--error">
+      <app-icon name="alert" [size]="26" />
+      <p>{{ error() || 'Video not found.' }}</p>
+      <app-button variant="secondary" (click)="back()">Back</app-button>
+    </div>
+  } @else if (item(); as it) {
+    <header class="details__head">
+      <div>
+        <h1 class="page-title">
+          <app-icon name="video" [size]="24" />
+          Video post
+        </h1>
+        <p class="details__sub">{{ generationType() }} · {{ providerLabel() }} · {{ it.model }}</p>
+      </div>
+      <div class="details__actions">
+        <app-button variant="secondary" (click)="download()">
+          <app-icon name="download" [size]="16" /> Download
+        </app-button>
+      </div>
+    </header>
+
+    <!-- Status control -->
+    <div class="status-bar">
+      <span class="status-bar__label">Status</span>
+      <div class="status-pills">
+        @for (s of statuses; track s.status) {
+          <button
+            type="button"
+            class="status-pill"
+            [class.active]="it.status === s.status"
+            [disabled]="savingStatus()"
+            (click)="setStatus(s.status)"
+          >
+            {{ s.label }}
+          </button>
+        }
+      </div>
+    </div>
+
+    <div class="details__grid">
+      <!-- Playable video -->
+      <section class="preview">
+        <div class="preview__video">
+          <video controls playsinline preload="metadata">
+            <source [src]="videoUrl()" type="video/mp4" />
+          </video>
+        </div>
+      </section>
+
+      <!-- Metadata record -->
+      <aside class="meta-card">
+        <div class="meta-row meta-row--block">
+          <span class="meta-key">Prompt</span>
+          <p class="meta-val">{{ it.prompt }}</p>
+        </div>
+        <div class="meta-row">
+          <span class="meta-key">Provider · Model</span>
+          <span class="meta-val">{{ providerLabel() }} · {{ it.model }}</span>
+        </div>
+        <div class="meta-row">
+          <span class="meta-key">Generation type</span>
+          <span class="meta-val">{{ generationType() }}</span>
+        </div>
+        <div class="meta-row">
+          <span class="meta-key">Status</span>
+          <span class="meta-val">{{ it.status }}</span>
+        </div>
+        <div class="meta-row">
+          <span class="meta-key">Edit</span>
+          <span class="meta-val">{{ it.isEdit ? 'Yes' : 'No' }}</span>
+        </div>
+        <div class="meta-row">
+          <span class="meta-key">Compare mode</span>
+          <span class="meta-val">{{ it.isComparisonResult ? 'Yes' : 'No' }}</span>
+        </div>
+        <div class="meta-row">
+          <span class="meta-key">Aspect ratio</span>
+          <span class="meta-val">{{ it.aspectRatio || '—' }}</span>
+        </div>
+        <div class="meta-row">
+          <span class="meta-key">Size</span>
+          <span class="meta-val">{{ it.size || '—' }}</span>
+        </div>
+        <div class="meta-row">
+          <span class="meta-key">Duration</span>
+          <span class="meta-val">{{ it.durationSeconds ? it.durationSeconds + 's' : '—' }}</span>
+        </div>
+        <div class="meta-row">
+          <span class="meta-key">Quality</span>
+          <span class="meta-val">{{ it.quality || '—' }}</span>
+        </div>
+        <div class="meta-row">
+          <span class="meta-key">Generation time</span>
+          <span class="meta-val">
+            {{ it.generationTimeMs >= 1000 ? (it.generationTimeMs / 1000 | number: '1.1-1') + 's' : it.generationTimeMs + 'ms' }}
+          </span>
+        </div>
+        <div class="meta-row">
+          <span class="meta-key">Estimated cost</span>
+          <span class="meta-val">{{ it.estimatedCost | currency: 'USD' : 'symbol' : '1.4-4' }}</span>
+        </div>
+        <div class="meta-row">
+          <span class="meta-key">Created</span>
+          <span class="meta-val">{{ it.createdAt | date: 'MMM d, y · HH:mm' }}</span>
+        </div>
+      </aside>
+    </div>
+  }
+</div>

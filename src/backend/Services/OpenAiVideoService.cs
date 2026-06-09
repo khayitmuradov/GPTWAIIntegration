@@ -10,26 +10,27 @@ namespace GPTW.Plus.Api.Services;
 ///   1. POST /v1/videos              -> creates a job (status: queued)
 ///   2. GET  /v1/videos/{id}         -> poll until status == completed | failed
 ///   3. GET  /v1/videos/{id}/content -> download the rendered MP4
-/// The result is saved locally to wwwroot/generated/videos/{guid}.mp4.
+/// The result is uploaded to Supabase Storage and the public URL is returned.
 /// Generate and edit share the same job loop (<see cref="RunVideoJobAsync"/>).
 /// </summary>
 public sealed class OpenAiVideoService : IVideoGenerationService
 {
     private const VideoProvider Provider = VideoProvider.OpenAI;
+    private const string Bucket = "videos";
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan MaxWait = TimeSpan.FromMinutes(10);
 
     private readonly HttpClient httpClient;
-    private readonly IWebHostEnvironment env;
+    private readonly SupabaseStorageService storage;
     private readonly ILogger<OpenAiVideoService> logger;
 
     public OpenAiVideoService(
         HttpClient httpClient,
-        IWebHostEnvironment env,
+        SupabaseStorageService storage,
         ILogger<OpenAiVideoService> logger)
     {
         this.httpClient = httpClient;
-        this.env = env;
+        this.storage = storage;
         this.logger = logger;
     }
 
@@ -174,17 +175,15 @@ public sealed class OpenAiVideoService : IVideoGenerationService
         var bytes = await contentResponse.Content.ReadAsByteArrayAsync(ct);
 
         var id = Guid.NewGuid();
-        var fileName = $"{id:N}.mp4";
-        var folder = Path.Combine(env.WebRootPath ?? "wwwroot", "generated", "videos");
-        Directory.CreateDirectory(folder);
-        await File.WriteAllBytesAsync(Path.Combine(folder, fileName), bytes, ct);
+        var publicUrl = await storage.UploadBytesAsync(bytes, ".mp4", "video/mp4", Bucket);
+        var fileName = publicUrl.Split('/').Last();
 
         sw.Stop();
         logger.LogInformation(
             "[OpenAI] Video job completed ({Context}): jobId={JobId} file={FileName} bytes={Bytes} generationTimeMs={Elapsed}",
             context, jobId, fileName, bytes.Length, sw.ElapsedMilliseconds);
 
-        return (id, fileName, $"/generated/videos/{fileName}", sw.ElapsedMilliseconds);
+        return (id, fileName, publicUrl, sw.ElapsedMilliseconds);
     }
 
     /// <summary>Parses the OpenAI Video job object (id, status, progress, error message).</summary>
