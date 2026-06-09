@@ -1,6 +1,27 @@
-src/backend/.gitignore
-src/backend/wwwroot/uploads/videos/000fbc6e66994feebf9515ef8ec47a93-source.mp4
-src/backend/wwwroot/uploads/videos/222ed91c2b6343ac94bf90a93b4fd8a6-source.mp4
-src/backend/wwwroot/uploads/videos/2a4b174f19f542fdb181e590faaf31b5-source.mp4
-src/backend/wwwroot/uploads/videos/305d9a47d55d49498b21fdf329d8a7a3-source.mp4
-src/backend/wwwroot/uploads/videos/76c36f32442d433588ae9227a487e4c7-source.mp4
+# Dependencies
+node_modules/
+
+# Build outputs
+frontend/dist/
+frontend/.angular/
+backend/bin/
+backend/obj/
+
+# IDE
+.idea/
+.vs/
+*.user
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+
+# Environment files
+.env
+.env.local
