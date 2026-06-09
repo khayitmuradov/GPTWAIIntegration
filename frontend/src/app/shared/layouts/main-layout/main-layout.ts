@@ -37,7 +37,7 @@ export class MainLayout {
     icon: 'bolt',
     items: [
       { label: 'Create Post', icon: 'sparkles', path: '/create-post' },
-      { label: 'Social Posts', icon: 'layout', path: '/social-posts' },
+      { label: 'Dashboard', icon: 'layout', path: '/social-posts' },
       { label: 'History', icon: 'history', path: '/history' },
     ],
   };
