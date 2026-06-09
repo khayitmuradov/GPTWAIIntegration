@@ -4,26 +4,26 @@ import { VideoProvider } from '../models/video.models';
 
 /** Absolute backend endpoints, derived from the configured base URL. */
 export const ENDPOINTS = {
-  imageGenerate: `${environment.apiBaseUrl}/api/images/generate`,
-  imageCompare: `${environment.apiBaseUrl}/api/images/compare`,
-  imageEdit: `${environment.apiBaseUrl}/api/images/edit`,
-  imageEditCompare: `${environment.apiBaseUrl}/api/images/edit/compare`,
-  imageHistory: `${environment.apiBaseUrl}/api/images/history`,
-  textHistory: `${environment.apiBaseUrl}/api/texts/history`,
-  textGenerate: `${environment.apiBaseUrl}/api/text/generate`,
-  videoGenerate: `${environment.apiBaseUrl}/api/videos/generate`,
-  videoCompare: `${environment.apiBaseUrl}/api/videos/compare`,
-  videoEdit: `${environment.apiBaseUrl}/api/videos/edit`,
-  videoEditCompare: `${environment.apiBaseUrl}/api/videos/edit/compare`,
-  videoHistory: `${environment.apiBaseUrl}/api/videos/history`,
-  socialPosts: `${environment.apiBaseUrl}/api/social-posts`,
+  imageGenerate: `${environment.apiUrl}/api/images/generate`,
+  imageCompare: `${environment.apiUrl}/api/images/compare`,
+  imageEdit: `${environment.apiUrl}/api/images/edit`,
+  imageEditCompare: `${environment.apiUrl}/api/images/edit/compare`,
+  imageHistory: `${environment.apiUrl}/api/images/history`,
+  textHistory: `${environment.apiUrl}/api/texts/history`,
+  textGenerate: `${environment.apiUrl}/api/text/generate`,
+  videoGenerate: `${environment.apiUrl}/api/videos/generate`,
+  videoCompare: `${environment.apiUrl}/api/videos/compare`,
+  videoEdit: `${environment.apiUrl}/api/videos/edit`,
+  videoEditCompare: `${environment.apiUrl}/api/videos/edit/compare`,
+  videoHistory: `${environment.apiUrl}/api/videos/history`,
+  socialPosts: `${environment.apiUrl}/api/social-posts`,
 } as const;
 
 /** Parameterized status-update endpoints (image vs text). */
 export const STATUS_ENDPOINTS = {
-  image: (id: string) => `${environment.apiBaseUrl}/api/images/${id}/status`,
-  text: (id: string) => `${environment.apiBaseUrl}/api/texts/${id}/status`,
-  video: (id: string) => `${environment.apiBaseUrl}/api/videos/${id}/status`,
+  image: (id: string) => `${environment.apiUrl}/api/images/${id}/status`,
+  text: (id: string) => `${environment.apiUrl}/api/texts/${id}/status`,
+  video: (id: string) => `${environment.apiUrl}/api/videos/${id}/status`,
 } as const;
 
 /**

@@ -5,7 +5,7 @@ import { environment } from '../../../environments/environment';
  *
  * The backend hard-codes `https://localhost:5000/...` into `publicUrl`, but
  * that host has no listener (HTTPS runs on :5001; only http://localhost:5000
- * is bound). We rewrite localhost origins to `environment.apiBaseUrl` while
+ * is bound). We rewrite localhost origins to `environment.apiUrl` while
  * leaving external hosts (e.g. placehold.co) untouched.
  */
 export function resolveImageUrl(url: string | null | undefined): string {
@@ -13,10 +13,10 @@ export function resolveImageUrl(url: string | null | undefined): string {
     return '';
   }
   try {
-    const parsed = new URL(url, environment.apiBaseUrl);
+    const parsed = new URL(url, environment.apiUrl);
     const isLocal = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
     if (isLocal) {
-      const base = new URL(environment.apiBaseUrl);
+      const base = new URL(environment.apiUrl);
       parsed.protocol = base.protocol;
       parsed.host = base.host;
     }
