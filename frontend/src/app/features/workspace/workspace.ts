@@ -3,6 +3,7 @@ import {
   Component,
   ElementRef,
   HostListener,
+  afterRenderEffect,
   computed,
   inject,
   signal,
@@ -268,6 +269,19 @@ export class Workspace {
   // ----- Prompt section root (focus / click-outside) -----
   private readonly composerRef = viewChild<ElementRef<HTMLElement>>('composer');
   private readonly settingsBtnRef = viewChild<ElementRef<HTMLElement>>('settingsBtn');
+  private readonly promptInput = viewChild<ElementRef<HTMLTextAreaElement>>('promptInput');
+
+  // Auto-size the prompt box when its value is set programmatically — e.g.
+  // "Open in Create Post" pre-fills a long prompt, which fires no input event.
+  // Runs after render so the new [ngModel] value is in the DOM before measuring.
+  // (Live typing is still handled synchronously by the (input) handler.)
+  private readonly autoSizePrompt = afterRenderEffect(() => {
+    this.prompt();
+    const el = this.promptInput()?.nativeElement;
+    if (el) {
+      this.autoGrow(el);
+    }
+  });
 
   protected activate(): void {
     this.active.set(true);
