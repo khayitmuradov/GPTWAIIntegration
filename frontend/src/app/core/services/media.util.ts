@@ -32,12 +32,17 @@ export async function downloadImage(url: string, fileName?: string): Promise<voi
   const name = fileName || resolved.split('/').pop()?.split('?')[0] || 'image.png';
   try {
     const res = await fetch(resolved);
+    if (!res.ok) {
+      throw new Error(`Download failed: HTTP ${res.status}`);
+    }
     const blob = await res.blob();
     const objectUrl = URL.createObjectURL(blob);
     triggerAnchorDownload(objectUrl, name);
-    URL.revokeObjectURL(objectUrl);
+    // Defer revoking the object URL. Revoking it synchronously right after the
+    // click cancels the download before the browser has read the blob.
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000);
   } catch {
-    // Fallback: open in a new tab if blob download is blocked.
+    // Fallback: open in a new tab if the blob fetch is blocked (e.g. CORS).
     triggerAnchorDownload(resolved, name, true);
   }
 }
@@ -46,9 +51,18 @@ function triggerAnchorDownload(href: string, name: string, newTab = false): void
   const a = document.createElement('a');
   a.href = href;
   a.download = name;
+  // Keep the throwaway anchor out of layout and the focus order, so injecting
+  // and clicking it can't scroll, shift, or visually "zoom" the page.
+  a.style.position = 'fixed';
+  a.style.left = '-9999px';
+  a.style.width = '0';
+  a.style.height = '0';
+  a.style.opacity = '0';
+  a.tabIndex = -1;
+  a.setAttribute('aria-hidden', 'true');
   if (newTab) {
     a.target = '_blank';
-    a.rel = 'noopener';
+    a.rel = 'noopener noreferrer';
   }
   document.body.appendChild(a);
   a.click();
