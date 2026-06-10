@@ -54,22 +54,6 @@ builder.Services.AddHttpClient<OpenAiImageService>(client =>
         new AuthenticationHeaderValue("Bearer", apiKey);
 });
 
-builder.Services.AddHttpClient<OpenAiImageService>(client =>
-{
-    client.BaseAddress = new Uri("https://api.openai.com/v1/");
-    client.Timeout = TimeSpan.FromMinutes(5);
-
-    var apiKey = builder.Configuration["OpenAI:ApiKey"];
-
-    if (string.IsNullOrWhiteSpace(apiKey))
-    {
-        throw new InvalidOperationException(
-            "OpenAI:ApiKey is not configured in appsettings.json");
-    }
-
-    client.DefaultRequestHeaders.Authorization =
-        new AuthenticationHeaderValue("Bearer", apiKey);
-});
 builder.Services.AddHttpClient<NanoBananaImageService>(client =>
 {
     var baseUrl = builder.Configuration["NanoBanana:BaseUrl"]
