@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Icon, IconName } from '../../ui/icon/icon';
 import { ThemeService } from '../../../core/services/theme.service';
+import { WorkspaceStore } from '../../../core/services/workspace-store';
 
 interface NavItem {
   label: string;
@@ -24,6 +25,7 @@ interface NavGroup {
 })
 export class MainLayout {
   private readonly themeService = inject(ThemeService);
+  private readonly workspace = inject(WorkspaceStore);
 
   protected readonly theme = this.themeService.theme;
   protected readonly themeIcon = computed<IconName>(() => (this.theme() === 'dark' ? 'sun' : 'moon'));
@@ -58,5 +60,17 @@ export class MainLayout {
 
   protected closeDrawer(): void {
     this.drawerOpen.set(false);
+  }
+
+  /**
+   * Sidebar nav click. Clicking "Create Post" always starts a clean composer,
+   * so a generation reopened via "Open in Create Post" doesn't linger. Other
+   * items just close the mobile drawer.
+   */
+  protected onNavClick(item: NavItem): void {
+    this.closeDrawer();
+    if (item.path === '/create-post') {
+      this.workspace.reset();
+    }
   }
 }

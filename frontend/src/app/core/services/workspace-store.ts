@@ -80,6 +80,38 @@ export class WorkspaceStore {
     this.videoCompareResults.set([]);
   }
 
+  /**
+   * Reset the whole workspace to a clean slate — mirrors a browser refresh.
+   * Triggered by the sidebar "Create Post" item so a previously reopened
+   * generation doesn't linger when starting fresh.
+   */
+  reset(): void {
+    this.clearResults();
+    this.meta.set(null);
+
+    this.contentType.set('image');
+    this.action.set('generate');
+    this.mode.set('single');
+    this.prompt.set('');
+    this.provider.set('OpenAI');
+    this.sizeId.set('story');
+    this.quality.set('low');
+
+    this.videoProvider.set('OpenAI');
+    this.videoSize.set('1280x720');
+    this.videoQuality.set('medium');
+    this.videoDuration.set(4);
+    this.preserveRatio.set(true);
+
+    const preview = this.previewUrl();
+    if (preview) URL.revokeObjectURL(preview);
+    this.file.set(null);
+    this.previewUrl.set(null);
+
+    this.videoFile.set(null);
+    this.videoDetectedAspect.set(null);
+  }
+
   /** Reopen an image (generate or edit) history record into the workspace. */
   loadImageRecord(r: GenerationRecord): void {
     const isEdit = r.type === 'edit';

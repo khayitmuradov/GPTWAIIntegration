@@ -26,7 +26,7 @@
                 class="nav__item"
                 [routerLink]="item.path"
                 routerLinkActive="nav__item--active"
-                (click)="closeDrawer()"
+                (click)="onNavClick(item)"
               >
                 <app-icon [name]="item.icon" [size]="19" />
                 <span>{{ item.label }}</span>
