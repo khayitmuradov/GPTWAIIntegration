@@ -65,9 +65,8 @@
   border: none;
   background: transparent;
   resize: none;
-  // Larger default workspace input; auto-grows via JS (autoGrow), caps at 55vh then scrolls.
+  // Larger default workspace input; auto-grows via JS (autoGrow) to fit the full prompt.
   min-height: 92px;
-  max-height: 55vh;
   padding: $space-2 0;
   font-size: 1.05rem;
   line-height: 1.6;

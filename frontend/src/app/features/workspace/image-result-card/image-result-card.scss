@@ -22,16 +22,21 @@
 
 .result__preview {
   position: relative;
+  // Hug the image instead of stretching to the (often taller) metadata column,
+  // which left a large empty box below the image.
+  align-self: start;
   border-radius: $radius-lg;
   overflow: hidden;
   background: var(--bg-surface-2);
-  aspect-ratio: 3 / 2;
   border: 1px solid var(--border);
+  // Gives the loading skeleton a size before the image's height is known.
+  min-height: 160px;
 
   img {
+    display: block;
     width: 100%;
-    height: 100%;
-    object-fit: cover;
+    // Natural aspect ratio so the whole image is shown (no cover-cropping).
+    height: auto;
     opacity: 0;
     transition: opacity $dur-slow $ease;
 

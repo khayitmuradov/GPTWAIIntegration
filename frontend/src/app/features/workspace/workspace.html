@@ -43,7 +43,7 @@
       [ngModel]="prompt()"
       (ngModelChange)="prompt.set($event)"
       (input)="autoGrow(promptInput)"
-      (focus)="activate()"
+      (focus)="activate(); autoGrow(promptInput)"
       name="prompt"
     ></textarea>
 
