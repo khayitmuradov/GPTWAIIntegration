@@ -3,25 +3,6 @@
     <h1 class="social__title">Dashboard</h1>
   </header>
 
-  @if (!loading() && !error() && totalCount() > 0) {
-    <div class="post-filter" role="tablist" aria-label="Filter by content type">
-      @for (f of filters; track f.id) {
-        <button
-          type="button"
-          class="post-filter__chip"
-          role="tab"
-          [class.active]="typeFilter() === f.id"
-          [attr.aria-selected]="typeFilter() === f.id"
-          (click)="setTypeFilter(f.id)"
-        >
-          <app-icon [name]="f.icon" [size]="15" />
-          {{ f.label }}
-          <span class="post-filter__count">{{ counts()[f.id] }}</span>
-        </button>
-      }
-    </div>
-  }
-
   @if (loading()) {
     <div class="state">
       <app-spinner [size]="30" />
