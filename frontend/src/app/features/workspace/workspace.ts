@@ -13,6 +13,7 @@ import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { ModelLabelPipe, ProviderLabelPipe } from '../../shared/ui/display.pipes';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { ConnectedPosition, OverlayModule } from '@angular/cdk/overlay';
 import { ImageApiService } from '../../core/api/image-api.service';
 import { TextApiService } from '../../core/api/text-api.service';
@@ -150,6 +151,11 @@ export class Workspace {
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly active = signal(false);
+
+  // Monotonic id so the most recent Generate supersedes any in-flight response
+  // (latest wins). The current request is also unsubscribed so its XHR is cancelled.
+  private generationSeq = 0;
+  private inFlight: Subscription | null = null;
 
   // ----- Derived visibility -----
   protected readonly isImage = computed(() => this.contentType() === 'image');
@@ -360,53 +366,84 @@ export class Workspace {
   }
 
   // ----- Generation -----
+  /**
+   * Wipe the previous generation's RESULT state (media, metadata, reopened
+   * banner, errors) so the workspace never shows stale content during a new
+   * run. Prompt, model, size, quality, duration and uploads are left untouched.
+   */
+  private clearOutputs(): void {
+    this.imageResult.set(null);
+    this.editResult.set(null);
+    this.videoResult.set(null);
+    this.textResult.set(null);
+    this.meta.set(null);
+    this.error.set(null);
+  }
+
   protected generate(): void {
     const prompt = this.prompt().trim();
-    if (!this.canGenerate() || this.loading()) return;
+    if (!this.canGenerate()) return;
 
+    // Latest click wins: cancel any in-flight request and ignore its response.
+    this.inFlight?.unsubscribe();
+    const seq = ++this.generationSeq;
+
+    // Clear the old result immediately, then switch to the loading state.
+    this.clearOutputs();
     this.loading.set(true);
-    this.error.set(null);
-    this.meta.set(null);
 
     // Video flows mirror the image flows (generate / edit).
     if (this.isVideo()) {
-      this.isEdit() ? this.runVideoEdit(prompt) : this.runVideo(prompt);
+      this.isEdit() ? this.runVideoEdit(prompt, seq) : this.runVideo(prompt, seq);
       return;
     }
 
     if (this.isText()) {
-      this.runText(prompt);
+      this.runText(prompt, seq);
       return;
     }
 
     // Image flows.
-    this.isEdit() ? this.runEditSingle(prompt) : this.runImage(prompt);
+    this.isEdit() ? this.runEditSingle(prompt, seq) : this.runImage(prompt, seq);
   }
 
-  private runImage(prompt: string): void {
-    this.imageApi
+  /** True while this response is still the most recent request (else it's stale). */
+  private isCurrent(seq: number): boolean {
+    return seq === this.generationSeq;
+  }
+
+  private runImage(prompt: string, seq: number): void {
+    this.inFlight = this.imageApi
       .generate({ provider: this.provider(), prompt, size: this.sizeValue(), quality: this.quality() })
       .subscribe({
         next: (res) => {
+          if (!this.isCurrent(seq)) return;
           this.imageResult.set(res);
           this.loading.set(false);
         },
-        error: () => this.fail('Generation failed. Check the backend and try again.'),
+        error: () => {
+          if (!this.isCurrent(seq)) return;
+          this.fail('Generation failed. Check the backend and try again.');
+        },
       });
   }
 
-  private runText(prompt: string): void {
-    this.textApi.generate(prompt).subscribe({
+  private runText(prompt: string, seq: number): void {
+    this.inFlight = this.textApi.generate(prompt).subscribe({
       next: (res) => {
+        if (!this.isCurrent(seq)) return;
         this.textResult.set(res.generatedText);
         this.loading.set(false);
       },
-      error: () => this.fail('Text generation failed. Check the backend and try again.'),
+      error: () => {
+        if (!this.isCurrent(seq)) return;
+        this.fail('Text generation failed. Check the backend and try again.');
+      },
     });
   }
 
-  private runVideo(prompt: string): void {
-    this.videoApi
+  private runVideo(prompt: string, seq: number): void {
+    this.inFlight = this.videoApi
       .generate({
         provider: this.videoProvider(),
         prompt,
@@ -417,21 +454,24 @@ export class Workspace {
       })
       .subscribe({
         next: (res) => {
+          if (!this.isCurrent(seq)) return;
           this.videoResult.set(res);
           this.loading.set(false);
         },
-        error: () =>
-          this.fail('Video generation failed. Check the backend and try again — it can take a minute.'),
+        error: () => {
+          if (!this.isCurrent(seq)) return;
+          this.fail('Video generation failed. Check the backend and try again — it can take a minute.');
+        },
       });
   }
 
-  private runVideoEdit(prompt: string): void {
+  private runVideoEdit(prompt: string, seq: number): void {
     const file = this.videoFile();
     if (!file) {
       this.fail('Please upload a video to edit.');
       return;
     }
-    this.videoApi
+    this.inFlight = this.videoApi
       .edit({
         file,
         prompt,
@@ -444,12 +484,15 @@ export class Workspace {
       })
       .subscribe({
         next: (res) => {
+          if (!this.isCurrent(seq)) return;
           this.videoDetectedAspect.set(res.detectedAspectRatio ?? null);
           this.videoResult.set(this.toVideoResult(res));
           this.loading.set(false);
         },
-        error: () =>
-          this.fail('Video edit failed. Check the backend and try again — it can take a minute.'),
+        error: () => {
+          if (!this.isCurrent(seq)) return;
+          this.fail('Video edit failed. Check the backend and try again — it can take a minute.');
+        },
       });
   }
 
@@ -503,20 +546,24 @@ export class Workspace {
     return VIDEO_PROVIDER_CONFIG[provider as VideoProvider]?.label ?? provider;
   }
 
-  private runEditSingle(prompt: string): void {
+  private runEditSingle(prompt: string, seq: number): void {
     const file = this.file();
     if (!file) {
       this.fail('Please upload an image to edit.');
       return;
     }
-    this.imageApi
+    this.inFlight = this.imageApi
       .edit({ file, prompt, provider: this.provider(), size: this.sizeValue(), quality: this.quality() })
       .subscribe({
         next: (res) => {
+          if (!this.isCurrent(seq)) return;
           this.editResult.set(res);
           this.loading.set(false);
         },
-        error: () => this.fail('Image edit failed. Check the backend and try again.'),
+        error: () => {
+          if (!this.isCurrent(seq)) return;
+          this.fail('Image edit failed. Check the backend and try again.');
+        },
       });
   }
 
