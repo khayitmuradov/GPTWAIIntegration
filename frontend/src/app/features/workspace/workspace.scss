@@ -571,6 +571,19 @@
   }
 }
 
+// Source image shown above the generated copy (text + image flow).
+.quote__img {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  max-height: 240px;
+  object-fit: contain;
+  margin-bottom: $space-5;
+  border: 1px solid var(--border);
+  background: var(--bg-surface-2);
+}
+
 .quote__mark {
   font-size: 5rem;
   line-height: 0.6;

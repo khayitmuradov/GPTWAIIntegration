@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { TextRecord } from '../../../core/models/history.models';
+import { resolveImageUrl } from '../../../core/services/media.util';
 import { Badge, BadgeTone } from '../../../shared/ui/badge/badge';
 import { ProviderLabelPipe } from '../../../shared/ui/display.pipes';
 
@@ -8,6 +9,8 @@ interface TextRow extends TextRecord {
   timeLabel: string;
   costLabel: string;
   statusTone: BadgeTone;
+  /** Resolved thumbnail URL of the optional source image (undefined for text-only). */
+  thumb?: string;
 }
 
 /** Reusable, presentational table for persisted text generations. */
@@ -28,6 +31,7 @@ export class TextHistoryTable {
       timeLabel: this.formatTime(r.generationTimeMs),
       costLabel: this.formatCost(r.estimatedCost),
       statusTone: this.toneFor(r.status),
+      thumb: r.imageUrl ? resolveImageUrl(r.imageUrl) : undefined,
     })),
   );
 

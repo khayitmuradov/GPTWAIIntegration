@@ -12,6 +12,11 @@
     <span class="card__play"><app-icon name="video" [size]="16" /></span>
   </div>
 } @else {
+  @if (imageUrl()) {
+    <div class="card__media">
+      <img [src]="imageUrl()" [alt]="item().prompt" loading="lazy" />
+    </div>
+  }
   <div class="card__textbody" [title]="item().generatedText || ''">{{ item().generatedText }}</div>
 }
 

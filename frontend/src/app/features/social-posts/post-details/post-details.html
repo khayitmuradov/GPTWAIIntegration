@@ -57,6 +57,11 @@
       <!-- Main generated content -->
       <section class="preview">
         @if (it.type === 'text') {
+          @if (it.imageUrl) {
+            <div class="preview__img">
+              <img [src]="imageUrl()" [alt]="it.prompt" />
+            </div>
+          }
           <figure class="quote">
             <span class="quote__mark">“</span>
             <blockquote>{{ it.generatedText }}</blockquote>

@@ -65,6 +65,26 @@
   }
 }
 
+.htable__img-col {
+  width: 72px;
+}
+
+.thumb {
+  width: 48px;
+  height: 48px;
+  border-radius: $radius-sm;
+  overflow: hidden;
+  background: var(--bg-active);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
 .htable__prompt {
   max-width: 240px;
   color: var(--text-secondary);

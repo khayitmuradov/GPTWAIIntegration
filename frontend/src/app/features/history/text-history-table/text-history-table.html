@@ -2,6 +2,7 @@
   <table class="htable">
     <thead>
       <tr>
+        <th class="htable__img-col">Preview</th>
         <th>Brief</th>
         <th>Generated copy</th>
         <th>Provider</th>
@@ -16,6 +17,13 @@
       @for (row of rows(); track row.id) {
         <tr class="htable__row" (click)="rowClick.emit(row)" title="Open in Create Post">
 
+          <td class="htable__img-col">
+            <div class="thumb">
+              @if (row.thumb) {
+                <img [src]="row.thumb" [alt]="row.prompt" loading="lazy" />
+              }
+            </div>
+          </td>
           <td class="htable__prompt">
             <span class="cell-clamp" [title]="row.prompt">{{ row.prompt }}</span>
           </td>

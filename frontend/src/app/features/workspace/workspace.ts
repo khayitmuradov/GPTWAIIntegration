@@ -167,7 +167,7 @@ export class Workspace {
   protected readonly showSettings = computed(() => this.isImage() || this.isVideo());
   /** Model selector — image only. */
   protected readonly showModelInPopover = computed(() => this.isImage());
-  protected readonly showUpload = computed(() => this.isImage() && this.isEdit());
+  protected readonly showUpload = computed(() => (this.isImage() && this.isEdit()) || this.isText());
   protected readonly showGenerate = computed(() => this.isImage() || this.isText() || this.isVideo());
 
   /** Video-to-video edit mode. */
@@ -176,15 +176,25 @@ export class Workspace {
   protected readonly preserveOnForEdit = computed(() => this.isVideoEdit() && this.preserveRatio());
 
   protected readonly canGenerate = computed(() => {
+    // Text accepts a prompt, an uploaded image, or both (at least one).
+    if (this.isText()) return this.prompt().trim().length > 0 || !!this.file();
     if (this.prompt().trim().length === 0) return false;
     if (this.isImage() && this.isEdit() && !this.file()) return false;
     if (this.isVideoEdit() && !this.videoFile()) return false;
     return true;
   });
 
+  /** Image to show with a text result: the live upload preview, else the stored/returned URL. */
+  protected readonly textImageUrl = computed(() => {
+    const local = this.previewUrl();
+    if (local) return local;
+    const stored = resolveImageUrl(this.store.textImageUrl());
+    return stored || null;
+  });
+
   protected readonly placeholder = computed(() => {
     if (this.isText()) {
-      return 'Describe your campaign brief — e.g. We are among the best workplaces in Asia';
+      return 'Describe your campaign brief, or upload an image to caption — e.g. We are among the best workplaces in Asia';
     }
     if (this.isVideo()) {
       return this.isEdit()
@@ -313,8 +323,13 @@ export class Workspace {
 
   // ----- Selection handlers -----
   protected setContentType(type: ContentType): void {
+    const wasText = this.contentType() === 'text';
     this.contentType.set(type);
-    // Preserve action/mode and uploaded files across switches; just clear transient UI.
+    // An uploaded image belongs to one mode; don't let it leak between Edit Image and Text.
+    if (type === 'text' || wasText) {
+      this.clearFile();
+    }
+    // Preserve action/mode and uploaded files across other switches; just clear transient UI.
     this.settingsOpen.set(false);
     this.error.set(null);
     this.meta.set(null);
@@ -367,6 +382,7 @@ export class Workspace {
     this.editResult.set(null);
     this.videoResult.set(null);
     this.textResult.set(null);
+    this.store.textImageUrl.set(null);
     this.meta.set(null);
     this.error.set(null);
   }
@@ -420,10 +436,11 @@ export class Workspace {
   }
 
   private runText(prompt: string, seq: number): void {
-    this.inFlight = this.textApi.generate(prompt).subscribe({
+    this.inFlight = this.textApi.generate(prompt, this.file()).subscribe({
       next: (res) => {
         if (!this.isCurrent(seq)) return;
         this.textResult.set(res.generatedText);
+        this.store.textImageUrl.set(res.imageUrl ?? null);
         this.loading.set(false);
       },
       error: () => {

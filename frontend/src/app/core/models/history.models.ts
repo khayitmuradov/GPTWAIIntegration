@@ -30,6 +30,8 @@ export interface TextRecord {
   generatedText: string;
   provider: string;
   model: string;
+  /** Optional source image (vision context) the copy was generated from. */
+  imageUrl?: string | null;
   generationTimeMs: number;
   estimatedCost: number;
   status?: string;

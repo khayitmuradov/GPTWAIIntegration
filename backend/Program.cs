@@ -219,30 +219,49 @@ app.MapPost("/api/images/edit", async (
     return Results.Ok(result);
 }).DisableAntiforgery();
 
+// Text generation — accepts an optional prompt and/or an optional source image (multipart).
+// At least one must be provided. With an image, OpenAI generates copy from the image content.
 app.MapPost("/api/text/generate", async (
-    GenerateTextRequest request,
+    [FromForm] string? prompt,
+    IFormFile? image,
     OpenAiTextService textService,
+    SupabaseStorageService storage,
     AppDbContext db,
     CancellationToken ct) =>
 {
-    if (string.IsNullOrWhiteSpace(request.Brief))
+    var hasPrompt = !string.IsNullOrWhiteSpace(prompt);
+    var hasImage = image is { Length: > 0 };
+    if (!hasPrompt && !hasImage)
+        return Results.BadRequest("Provide a prompt, an image, or both.");
+
+    string? imageUrl = null;
+    string? imageFileName = null;
+    if (hasImage)
     {
-        return Results.BadRequest("Brief is required.");
+        var (_, fileName, _, url, error) = await ReadAndSaveUploadAsync(image, storage, ct);
+        if (error is not null)
+            return error;
+        imageUrl = url;
+        imageFileName = fileName;
     }
 
+    // Image-only requests need a default instruction so the model has direction.
+    var userText = hasPrompt
+        ? prompt!.Trim()
+        : "Write engaging social media caption text based on this image.";
+
     var sw = Stopwatch.StartNew();
-    var generatedText =
-        await textService.GenerateMarketingTextAsync(
-            request.Brief,
-            ct);
+    var generatedText = await textService.GenerateMarketingTextAsync(userText, imageUrl, ct);
     sw.Stop();
 
     db.GeneratedTexts.Add(new GeneratedText
     {
-        Prompt = request.Brief,
+        Prompt = hasPrompt ? prompt!.Trim() : string.Empty,
         GeneratedTextValue = generatedText,
         Provider = "OpenAI",
         Model = "gpt-4.1-mini",
+        ImageUrl = imageUrl,
+        ImageFileName = imageFileName,
         Status = ContentStatus.Draft,
         GenerationTimeMs = sw.ElapsedMilliseconds,
         EstimatedCost = 0.001m,
@@ -250,8 +269,9 @@ app.MapPost("/api/text/generate", async (
     await db.SaveChangesAsync(ct);
 
     return Results.Ok(new GenerateTextResponse(
-        GeneratedText: generatedText));
-});
+        GeneratedText: generatedText,
+        ImageUrl: imageUrl));
+}).DisableAntiforgery();
 
 // ---------------- Video (dual-provider: OpenAI Sora + NanoBanana Veo) ----------------
 app.MapPost("/api/videos/generate", async (
@@ -462,6 +482,7 @@ app.MapGet("/api/texts/history", async (AppDbContext db, CancellationToken ct) =
             generatedText = x.GeneratedTextValue,
             provider = x.Provider,
             model = x.Model,
+            imageUrl = x.ImageUrl,
             generationTimeMs = x.GenerationTimeMs,
             estimatedCost = x.EstimatedCost,
             status = x.Status.ToString(),
@@ -727,7 +748,7 @@ static SocialPostItem MapTextItem(GeneratedText x) => new(
     Prompt: x.Prompt,
     Provider: x.Provider,
     Model: x.Model,
-    ImageUrl: null,
+    ImageUrl: x.ImageUrl,
     OriginalImageUrl: null,
     GeneratedText: x.GeneratedTextValue,
     GenerationTimeMs: x.GenerationTimeMs,

@@ -21,6 +21,8 @@ export interface ReopenMeta {
   status?: string;
   createdAt: string;
   originalImageUrl?: string | null;
+  /** Source image (vision context) for a reopened text generation. */
+  imageUrl?: string | null;
 }
 
 /**
@@ -58,6 +60,8 @@ export class WorkspaceStore {
   // Per-flow results
   readonly imageResult = signal<GenerateImageResponse | null>(null);
   readonly textResult = signal<string | null>(null);
+  /** Source image URL for a text generation (uploaded this run, or restored on reopen). */
+  readonly textImageUrl = signal<string | null>(null);
   readonly editResult = signal<EditImageResponse | null>(null);
   readonly videoResult = signal<VideoResult | null>(null);
 
@@ -68,6 +72,7 @@ export class WorkspaceStore {
   private clearResults(): void {
     this.imageResult.set(null);
     this.textResult.set(null);
+    this.textImageUrl.set(null);
     this.editResult.set(null);
     this.videoResult.set(null);
   }
@@ -161,6 +166,13 @@ export class WorkspaceStore {
     this.provider.set(this.toProvider(r.provider));
     this.textResult.set(r.generatedText);
 
+    // A reopened record renders from its stored image URL, not a local file.
+    const preview = this.previewUrl();
+    if (preview) URL.revokeObjectURL(preview);
+    this.file.set(null);
+    this.previewUrl.set(null);
+    this.textImageUrl.set(r.imageUrl ?? null);
+
     this.meta.set({
       kind: 'text',
       provider: r.provider,
@@ -169,6 +181,7 @@ export class WorkspaceStore {
       estimatedCost: r.estimatedCost,
       status: r.status,
       createdAt: r.createdAt,
+      imageUrl: r.imageUrl,
     });
   }
 

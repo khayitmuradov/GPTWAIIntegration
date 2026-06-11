@@ -6,4 +6,6 @@ export interface GenerateTextRequest {
 
 export interface GenerateTextResponse {
   generatedText: string;
+  /** Public URL of the optional source image used as vision context (null for text-only). */
+  imageUrl?: string | null;
 }

@@ -95,6 +95,12 @@ namespace GPTW.Plus.Api.Migrations
                     b.Property<long>("GenerationTimeMs")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("ImageFileName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ImageUrl")
+                        .HasColumnType("text");
+
                     b.Property<string>("Model")
                         .IsRequired()
                         .HasColumnType("text");

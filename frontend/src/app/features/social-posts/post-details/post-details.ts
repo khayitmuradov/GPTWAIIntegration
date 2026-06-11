@@ -120,6 +120,7 @@ export class PostDetails {
         generatedText: it.generatedText ?? '',
         provider: it.provider,
         model: it.model,
+        imageUrl: it.imageUrl ?? null,
         generationTimeMs: it.generationTimeMs,
         estimatedCost: it.estimatedCost,
         status: it.status,

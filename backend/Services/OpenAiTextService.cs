@@ -13,9 +13,20 @@ public sealed class OpenAiTextService
     }
 
     public async Task<string> GenerateMarketingTextAsync(
-        string brief,
+        string userText,
+        string? imageUrl,
         CancellationToken ct)
     {
+        // With an image, send multimodal content (text + image_url) so gpt-4.1-mini can
+        // see the picture; without one, send a plain string (identical to text-only behavior).
+        object userContent = string.IsNullOrWhiteSpace(imageUrl)
+            ? userText
+            : new object[]
+            {
+                new { type = "text", text = userText },
+                new { type = "image_url", image_url = new { url = imageUrl } },
+            };
+
         var payload = new
         {
             model = "gpt-4.1-mini",
@@ -41,7 +52,7 @@ public sealed class OpenAiTextService
                 new
                 {
                     role = "user",
-                    content = brief
+                    content = userContent
                 }
             },
             temperature = 0.8

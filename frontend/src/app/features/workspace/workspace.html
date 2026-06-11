@@ -349,6 +349,9 @@
           @case ('text') {
             @if (textResult(); as text) {
               <figure class="quote">
+                @if (textImageUrl(); as img) {
+                  <img class="quote__img" [src]="img" alt="Source image" />
+                }
                 <span class="quote__mark">“</span>
                 <blockquote>{{ text }}</blockquote>
                 <figcaption>
@@ -358,11 +361,16 @@
                   </app-button>
                 </figcaption>
               </figure>
+            } @else if (previewUrl(); as src) {
+              <figure class="edit-preview">
+                <img [src]="src" alt="Uploaded image" />
+                <figcaption>Ready — add an optional prompt, then hit “Generate” to caption this image.</figcaption>
+              </figure>
             } @else {
               <app-empty-state
                 icon="text"
                 title="No copy yet"
-                message="Enter a brief and generate a polished workplace slogan in large type."
+                message="Enter a brief, upload an image, or both — then generate polished workplace copy."
               />
             }
           }
