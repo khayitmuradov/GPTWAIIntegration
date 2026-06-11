@@ -12,7 +12,6 @@ import {
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { ModelLabelPipe, ProviderLabelPipe } from '../../shared/ui/display.pipes';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { ConnectedPosition, OverlayModule } from '@angular/cdk/overlay';
 import { ImageApiService } from '../../core/api/image-api.service';
@@ -86,7 +85,6 @@ export class Workspace {
   private readonly videoApi = inject(VideoApiService);
   private readonly toast = inject(ToastService);
   private readonly store = inject(WorkspaceStore);
-  private readonly router = inject(Router);
 
   protected readonly providers = PROVIDER_LIST;
   protected readonly sizes = SIZE_PRESETS;
@@ -165,8 +163,6 @@ export class Workspace {
 
   /** Edit toggle — image ("Edit Image") and video ("Edit Video"). */
   protected readonly showEditToggle = computed(() => this.isImage() || this.isVideo());
-  /** Compare link — shown for image and video; navigates to the dedicated Compare page. */
-  protected readonly showCompareLink = computed(() => this.isImage() || this.isVideo());
   /** Settings popover applies to image (model/size/quality) and video (model/aspect/quality/duration). */
   protected readonly showSettings = computed(() => this.isImage() || this.isVideo());
   /** Model selector — image only. */
@@ -328,11 +324,6 @@ export class Workspace {
   protected toggleEdit(): void {
     this.action.set(this.isEdit() ? 'generate' : 'edit');
     this.error.set(null);
-  }
-
-  /** Comparison now lives on a dedicated page that compares any two existing generations. */
-  protected goToCompare(): void {
-    this.router.navigate(['/compare']);
   }
 
   // ----- File upload -----
