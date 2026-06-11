@@ -598,7 +598,17 @@ static async Task<(byte[] Bytes, string FileName, string ContentType, string Url
     if (string.IsNullOrWhiteSpace(ext))
         ext = ".png";
 
-    var url = await storage.UploadBytesAsync(bytes, ext, image.ContentType, "images");
+    string url;
+    try
+    {
+        url = await storage.UploadBytesAsync(bytes, ext, image.ContentType, "images", ct);
+    }
+    catch (Exception ex)
+    {
+        // Surface a clean error to the client instead of a raw 500 from the storage SDK.
+        return (default!, default!, default!, default!,
+            Results.Problem($"Image upload failed: {ex.Message}", statusCode: StatusCodes.Status502BadGateway));
+    }
 
     return (bytes, image.FileName, image.ContentType, url, null);
 }
