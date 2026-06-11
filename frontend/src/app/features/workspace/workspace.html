@@ -3,8 +3,8 @@
     <span class="ws-hero__eyebrow">AI workplace storytelling</span>
     <h1 class="ws-hero__title">What will you <span class="ws-hero__accent">create</span> today?</h1>
     <p class="ws-hero__sub">
-      Generate images, video and campaign copy — with Edit and Compare built in. One creative
-      workspace.
+      Generate images, video and campaign copy — with editing built in. Compare any two results
+      anytime on the Compare page.
     </p>
   </header>
 
@@ -65,14 +65,8 @@
               </button>
             }
 
-            @if (showModeSwitch()) {
-              <button
-                type="button"
-                class="toggle-btn"
-                [class.active]="isCompare()"
-                [attr.aria-pressed]="isCompare()"
-                (click)="toggleCompare()"
-              >
+            @if (showCompareLink()) {
+              <button type="button" class="toggle-btn" (click)="goToCompare()">
                 <app-icon name="compare" [size]="15" /> Compare
               </button>
             }
@@ -130,24 +124,22 @@
               >
                 <div class="popover">
                   @if (isVideo()) {
-                    @if (mode() === 'single') {
-                      <div class="pop-section">
-                        <p class="pop-label">Model</p>
-                        <div class="pills">
-                          @for (p of videoProviders; track p.id) {
-                            <button
-                              type="button"
-                              class="pill"
-                              [class.active]="videoProvider() === p.id"
-                              (mousedown)="$event.preventDefault()"
-                              (click)="videoProvider.set(p.id)"
-                            >
-                              {{ p.model }}
-                            </button>
-                          }
-                        </div>
+                    <div class="pop-section">
+                      <p class="pop-label">Model</p>
+                      <div class="pills">
+                        @for (p of videoProviders; track p.id) {
+                          <button
+                            type="button"
+                            class="pill"
+                            [class.active]="videoProvider() === p.id"
+                            (mousedown)="$event.preventDefault()"
+                            (click)="videoProvider.set(p.id)"
+                          >
+                            {{ p.model }}
+                          </button>
+                        }
                       </div>
-                    }
+                    </div>
 
                     <div class="pop-section">
                       <p class="pop-label">Size</p>
@@ -335,12 +327,9 @@
           <app-spinner [size]="32" />
           <p class="state__title">
             @switch (resultMode()) {
-              @case ('compare') { Generating across providers… }
-              @case ('edit-compare') { Editing across providers… }
               @case ('text') { Writing your copy… }
               @case ('edit') { Applying your edit… }
               @case ('video') { Generating your video… this can take a minute. }
-              @case ('video-compare') { Generating video across providers… this can take a minute. }
               @default { Generating your visual… }
             }
           </p>
@@ -361,24 +350,6 @@
                 icon="image"
                 title="No image yet"
                 message="Describe a visual and hit Generate — your result appears here with full metadata."
-              />
-            }
-          }
-          @case ('compare') {
-            @if (compareResults().length) {
-              <div class="arena">
-                @for (res of compareResults(); track res.imageId; let i = $index; let last = $last) {
-                  <app-comparison-card [result]="res" [tag]="tagFor(i)" />
-                  @if (!last) {
-                    <div class="vs"><span>VS</span></div>
-                  }
-                }
-              </div>
-            } @else {
-              <app-empty-state
-                icon="compare"
-                title="Run your first benchmark"
-                message="Enter a prompt and run a comparison to see every provider's output side-by-side."
               />
             }
           }
@@ -426,45 +397,6 @@
               />
             }
           }
-          @case ('video-compare') {
-            @if (videoCompareResults().length) {
-              <div class="arena">
-                @for (res of videoCompareResults(); track res.provider; let i = $index; let last = $last) {
-                  <div class="vcompare" [class.vcompare--error]="res.error">
-                    <header class="vcompare__head">
-                      <span class="vcompare__tag">{{ tagFor(i) }}</span>
-                      <span class="vcompare__provider">{{ videoProviderLabel(res.provider) }}@if (res.model) { · {{ res.model }} }</span>
-                    </header>
-                    @if (res.error) {
-                      <div class="vcompare__error">
-                        <app-icon name="alert" [size]="22" />
-                        <p class="vcompare__error-title">{{ videoProviderLabel(res.provider) }} generation failed</p>
-                        <p class="vcompare__error-msg">{{ res.error }}</p>
-                      </div>
-                    } @else {
-                      <video controls playsinline preload="metadata">
-                        <source [src]="videoSrc(res.publicUrl)" type="video/mp4" />
-                      </video>
-                      <div class="vcompare__meta">
-                        {{ res.size }} · {{ res.durationSeconds }}s ·
-                        {{ res.generationTimeMs >= 1000 ? (res.generationTimeMs / 1000 | number: '1.1-1') + 's' : res.generationTimeMs + 'ms' }} ·
-                        {{ res.estimatedCost | currency: 'USD' : 'symbol' : '1.4-4' }}
-                      </div>
-                    }
-                  </div>
-                  @if (!last) {
-                    <div class="vs"><span>VS</span></div>
-                  }
-                }
-              </div>
-            } @else {
-              <app-empty-state
-                icon="compare"
-                title="Run your first video benchmark"
-                message="Enter a prompt and run a comparison to see every provider's video side-by-side."
-              />
-            }
-          }
           @case ('edit') {
             @if (editResultCard(); as card) {
               <app-image-result-card [result]="card" />
@@ -472,29 +404,6 @@
               <figure class="edit-preview">
                 <img [src]="src" alt="Uploaded image" />
                 <figcaption>Ready to edit — describe your changes, then hit “Generate”.</figcaption>
-              </figure>
-            } @else {
-              <app-empty-state
-                icon="edit"
-                title="Upload an image to edit"
-                message="Choose a PNG, JPG, JPEG or WEBP (max 10 MB), then describe how to transform it."
-              />
-            }
-          }
-          @case ('edit-compare') {
-            @if (editCompareCards().length) {
-              <div class="arena">
-                @for (res of editCompareCards(); track res.imageId; let i = $index; let last = $last) {
-                  <app-comparison-card [result]="res" [tag]="tagFor(i)" />
-                  @if (!last) {
-                    <div class="vs"><span>VS</span></div>
-                  }
-                }
-              </div>
-            } @else if (previewUrl(); as src) {
-              <figure class="edit-preview">
-                <img [src]="src" alt="Uploaded image" />
-                <figcaption>Ready to compare edits across providers — describe your changes, then hit “Generate”.</figcaption>
               </figure>
             } @else {
               <app-empty-state

@@ -1,0 +1,213 @@
+<div class="page compare">
+  <header class="compare__head">
+    <h1 class="compare__title">Compare</h1>
+    <p class="compare__sub">
+      Select any two generated {{ kind() === 'image' ? 'images' : 'videos' }} to review them side by
+      side — no new generation, just your existing content.
+    </p>
+  </header>
+
+  <!-- Content type switch + clear -->
+  <div class="compare__switch">
+    <div class="seg" role="tablist" aria-label="Content type">
+      @for (t of tabs; track t.id) {
+        <button
+          type="button"
+          class="seg__btn"
+          role="tab"
+          [class.active]="kind() === t.id"
+          [attr.aria-selected]="kind() === t.id"
+          (click)="setKind(t.id)"
+        >
+          <app-icon [name]="t.icon" [size]="16" />
+          <span>{{ t.label }}</span>
+        </button>
+      }
+    </div>
+
+    @if (selectedCount() > 0) {
+      <button type="button" class="compare__clear" (click)="clear()">
+        <app-icon name="close" [size]="14" /> Clear ({{ selectedCount() }}/2)
+      </button>
+    }
+  </div>
+
+  @if (loading()) {
+    <div class="state">
+      <app-spinner [size]="30" />
+      <p>Loading content…</p>
+    </div>
+  } @else if (error()) {
+    <div class="state state--error">
+      <app-icon name="alert" [size]="26" />
+      <p>{{ error() }}</p>
+      <app-button variant="secondary" (click)="load()">Retry</app-button>
+    </div>
+  } @else {
+    <div class="compare__body">
+      <!-- LEFT: selectable content -->
+      <aside class="picker">
+        @switch (kind()) {
+          @case ('image') {
+            @if (images().length) {
+              <div class="picker__grid">
+                @for (img of images(); track img.id) {
+                  <button
+                    type="button"
+                    class="pick"
+                    [class.pick--selected]="isImageSelected(img.id)"
+                    [class.pick--disabled]="imageDisabled(img.id)"
+                    [disabled]="imageDisabled(img.id)"
+                    [attr.aria-pressed]="isImageSelected(img.id)"
+                    (click)="toggleImage(img.id)"
+                  >
+                    <span class="pick__media">
+                      <img [src]="mediaUrl(img.imageUrl)" [alt]="img.prompt" loading="lazy" />
+                      @if (isImageSelected(img.id)) {
+                        <span class="pick__badge">{{ tag(imageOrder(img.id)) }}</span>
+                      }
+                    </span>
+                    <span class="pick__caption">
+                      <span class="pick__provider">{{ img.provider | providerLabel }}</span>
+                      <span class="pick__prompt">{{ img.prompt }}</span>
+                    </span>
+                  </button>
+                }
+              </div>
+            } @else {
+              <app-empty-state
+                icon="image"
+                title="No images yet"
+                message="Generate images in Create Post — they'll appear here to compare."
+              />
+            }
+          }
+          @case ('video') {
+            @if (videos().length) {
+              <div class="picker__grid">
+                @for (vid of videos(); track vid.id) {
+                  <button
+                    type="button"
+                    class="pick"
+                    [class.pick--selected]="isVideoSelected(vid.id)"
+                    [class.pick--disabled]="videoDisabled(vid.id)"
+                    [disabled]="videoDisabled(vid.id)"
+                    [attr.aria-pressed]="isVideoSelected(vid.id)"
+                    (click)="toggleVideo(vid.id)"
+                  >
+                    <span class="pick__media">
+                      <video [src]="mediaUrl(vid.publicUrl)" preload="metadata" muted></video>
+                      <span class="pick__glyph"><app-icon name="video" [size]="16" /></span>
+                      @if (isVideoSelected(vid.id)) {
+                        <span class="pick__badge">{{ tag(videoOrder(vid.id)) }}</span>
+                      }
+                    </span>
+                    <span class="pick__caption">
+                      <span class="pick__provider">{{ videoProviderLabel(vid.provider) }}</span>
+                      <span class="pick__prompt">{{ vid.prompt }}</span>
+                    </span>
+                  </button>
+                }
+              </div>
+            } @else {
+              <app-empty-state
+                icon="video"
+                title="No videos yet"
+                message="Generate videos in Create Post — they'll appear here to compare."
+              />
+            }
+          }
+        }
+      </aside>
+
+      <!-- RIGHT: comparison stage -->
+      <section class="stage">
+        @switch (kind()) {
+          @case ('image') {
+            @if (selectedImages().length === 2) {
+              <div class="pair">
+                @for (img of selectedImages(); track img.id; let i = $index) {
+                  <article class="panel">
+                    <header class="panel__head">
+                      <span class="panel__tag">{{ tag(i) }}</span>
+                      <span class="panel__provider">{{ img.provider | providerLabel }}</span>
+                    </header>
+                    <div class="panel__media">
+                      <img [src]="mediaUrl(img.imageUrl)" [alt]="img.prompt" />
+                    </div>
+                    <dl class="meta">
+                      <div class="meta__row meta__row--wide">
+                        <dt>Prompt</dt>
+                        <dd>{{ img.prompt }}</dd>
+                      </div>
+                      <div class="meta__row"><dt>Provider</dt><dd>{{ img.provider | providerLabel }}</dd></div>
+                      <div class="meta__row"><dt>Model</dt><dd>{{ img.model | modelLabel }}</dd></div>
+                      <div class="meta__row"><dt>Type</dt><dd>{{ imageType(img) }}</dd></div>
+                      <div class="meta__row"><dt>Size</dt><dd>{{ img.size || '—' }}</dd></div>
+                      <div class="meta__row"><dt>Quality</dt><dd>{{ img.quality || '—' }}</dd></div>
+                      <div class="meta__row">
+                        <dt>Generation time</dt>
+                        <dd>{{ img.generationTimeMs >= 1000 ? (img.generationTimeMs / 1000 | number: '1.1-1') + 's' : img.generationTimeMs + 'ms' }}</dd>
+                      </div>
+                      <div class="meta__row"><dt>Estimated cost</dt><dd>{{ img.estimatedCost | currency: 'USD' : 'symbol' : '1.4-4' }}</dd></div>
+                      <div class="meta__row"><dt>Created</dt><dd>{{ img.createdAt | date: 'MMM d, y · HH:mm' }}</dd></div>
+                    </dl>
+                  </article>
+                }
+              </div>
+            } @else {
+              <app-empty-state
+                icon="compare"
+                title="Select two images"
+                [message]="'Pick two images from the left to compare them side by side. ' + selectedImages().length + '/2 selected.'"
+              />
+            }
+          }
+          @case ('video') {
+            @if (selectedVideos().length === 2) {
+              <div class="pair">
+                @for (vid of selectedVideos(); track vid.id; let i = $index) {
+                  <article class="panel">
+                    <header class="panel__head">
+                      <span class="panel__tag">{{ tag(i) }}</span>
+                      <span class="panel__provider">{{ videoProviderLabel(vid.provider) }}</span>
+                    </header>
+                    <div class="panel__media panel__media--video">
+                      <video controls playsinline preload="metadata">
+                        <source [src]="mediaUrl(vid.publicUrl)" type="video/mp4" />
+                      </video>
+                    </div>
+                    <dl class="meta">
+                      <div class="meta__row meta__row--wide">
+                        <dt>Prompt</dt>
+                        <dd>{{ vid.prompt }}</dd>
+                      </div>
+                      <div class="meta__row"><dt>Provider</dt><dd>{{ videoProviderLabel(vid.provider) }}</dd></div>
+                      <div class="meta__row"><dt>Model</dt><dd>{{ vid.model }}</dd></div>
+                      <div class="meta__row"><dt>Type</dt><dd>{{ videoType(vid) }}</dd></div>
+                      <div class="meta__row"><dt>Duration</dt><dd>{{ vid.durationSeconds }}s</dd></div>
+                      <div class="meta__row"><dt>Aspect ratio</dt><dd>{{ vid.aspectRatio || '—' }}</dd></div>
+                      <div class="meta__row"><dt>Quality</dt><dd>{{ vid.quality || '—' }}</dd></div>
+                      <div class="meta__row">
+                        <dt>Generation time</dt>
+                        <dd>{{ vid.generationTimeMs >= 1000 ? (vid.generationTimeMs / 1000 | number: '1.1-1') + 's' : vid.generationTimeMs + 'ms' }}</dd>
+                      </div>
+                      <div class="meta__row"><dt>Estimated cost</dt><dd>{{ vid.estimatedCost | currency: 'USD' : 'symbol' : '1.4-4' }}</dd></div>
+                      <div class="meta__row"><dt>Created</dt><dd>{{ vid.createdAt | date: 'MMM d, y · HH:mm' }}</dd></div>
+                    </dl>
+                  </article>
+                }
+              </div>
+            } @else {
+              <app-empty-state
+                icon="compare"
+                title="Select two videos"
+                [message]="'Pick two videos from the left to compare them side by side. ' + selectedVideos().length + '/2 selected.'"
+              />
+            }
+          }
+        }
+      </section>
+    </div>
+  }
+</div>

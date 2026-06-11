@@ -10,6 +10,7 @@ import {
   SocialPostItem,
 } from '../../../core/models/social-post.models';
 import { downloadImage, resolveImageUrl } from '../../../core/services/media.util';
+import { CompareStore } from '../../../core/services/compare-store';
 import { ToastService } from '../../../core/services/toast.service';
 import { Button } from '../../../shared/ui/button/button';
 import { Icon } from '../../../shared/ui/icon/icon';
@@ -28,6 +29,7 @@ export class VideoDetails {
   private readonly router = inject(Router);
   private readonly api = inject(SocialPostsApiService);
   private readonly toast = inject(ToastService);
+  private readonly compare = inject(CompareStore);
 
   protected readonly statuses = KANBAN_COLUMNS;
 
@@ -101,5 +103,13 @@ export class VideoDetails {
     if (it?.videoUrl) {
       await downloadImage(it.videoUrl);
     }
+  }
+
+  /** Preload this video into the Compare workspace and open it. */
+  protected compareThis(): void {
+    const it = this.item();
+    if (!it) return;
+    this.compare.preloadVideo(it.id);
+    this.router.navigate(['/compare']);
   }
 }

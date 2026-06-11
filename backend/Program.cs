@@ -172,50 +172,6 @@ app.MapPost("/api/images/generate", async (
     return Results.Ok(result);
 });
 
-app.MapPost("/api/images/compare", async (
-    CompareImagesRequest request,
-    OpenAiImageService openAiService,
-    NanoBananaImageService nanoBananaService,
-    AppDbContext db,
-    CancellationToken ct) =>
-{
-    if (string.IsNullOrWhiteSpace(request.Prompt))
-    {
-        return Results.BadRequest("Prompt is required.");
-    }
-
-    // Run both providers in parallel; a failure in one must not sink the other.
-    var openAiTask = TryGenerateAsync(openAiService,
-        new GenerateImageRequest(ImageProvider.OpenAI, request.Prompt, request.Size, request.Quality, Model: "gpt-image-2"),
-        "OpenAI", "gpt-image-2", ct);
-
-    var nanoBananaTask = TryGenerateAsync(nanoBananaService,
-        new GenerateImageRequest(ImageProvider.NanoBanana, request.Prompt, request.Size, request.Quality),
-        "NanoBanana", "nanobanana-v1", ct);
-
-    await Task.WhenAll(openAiTask, nanoBananaTask);
-
-    var (openAiResult, openAiMs) = await openAiTask;
-    var (nanoBananaResult, nanoBananaMs) = await nanoBananaTask;
-
-    // Persist successful results sequentially (DbContext is not thread-safe).
-    if (string.IsNullOrEmpty(openAiResult.Error))
-        await SaveImageAsync(db, openAiResult, isComparison: true, originalImageUrl: null,
-            elapsedMs: openAiMs, size: request.Size, quality: request.Quality, ct: ct);
-    if (string.IsNullOrEmpty(nanoBananaResult.Error))
-        await SaveImageAsync(db, nanoBananaResult, isComparison: true, originalImageUrl: null,
-            elapsedMs: nanoBananaMs, size: request.Size, quality: request.Quality, ct: ct);
-
-    var response = new CompareImagesResponse(
-        Results:
-        [
-            openAiResult,
-            nanoBananaResult
-        ]);
-
-    return Results.Ok(response);
-});
-
 app.MapPost("/api/images/edit", async (
     IFormFile image,
     [FromForm] string prompt,
@@ -261,61 +217,6 @@ app.MapPost("/api/images/edit", async (
     await SaveEditAsync(db, result, isComparison: false, size, quality, ct);
 
     return Results.Ok(result);
-}).DisableAntiforgery();
-
-app.MapPost("/api/images/edit/compare", async (
-    IFormFile image,
-    [FromForm] string prompt,
-    [FromForm] string? size,
-    [FromForm] string? quality,
-    OpenAiImageService openAiService,
-    NanoBananaImageService nanoBananaService,
-    SupabaseStorageService storage,
-    AppDbContext db,
-    CancellationToken ct) =>
-{
-    if (string.IsNullOrWhiteSpace(prompt))
-        return Results.BadRequest("Prompt is required.");
-
-    var (bytes, originalName, contentType, originalUrl, error) =
-        await ReadAndSaveUploadAsync(image, storage, ct);
-    if (error is not null)
-        return error;
-
-    EditImageRequest BuildRequest() => new()
-    {
-        ImageBytes = bytes,
-        OriginalFileName = originalName,
-        ContentType = contentType,
-        OriginalImageUrl = originalUrl,
-        Prompt = prompt,
-        Size = size,
-        Quality = quality
-    };
-
-    // Run both providers in parallel; a failure in one must not sink the other.
-    var openAiTask = TryEditAsync(openAiService, BuildRequest(), "OpenAI", "gpt-image-2", ct);
-    var nanoBananaTask = TryEditAsync(nanoBananaService, BuildRequest(), "NanoBanana", "nanobanana-v1", ct);
-
-    await Task.WhenAll(openAiTask, nanoBananaTask);
-
-    var openAiResult = await openAiTask;
-    var nanoBananaResult = await nanoBananaTask;
-
-    // Persist successful edits sequentially (DbContext is not thread-safe).
-    if (string.IsNullOrEmpty(openAiResult.Error))
-        await SaveEditAsync(db, openAiResult, isComparison: true, size, quality, ct);
-    if (string.IsNullOrEmpty(nanoBananaResult.Error))
-        await SaveEditAsync(db, nanoBananaResult, isComparison: true, size, quality, ct);
-
-    var response = new CompareEditResponse(
-        Results:
-        [
-            openAiResult,
-            nanoBananaResult
-        ]);
-
-    return Results.Ok(response);
 }).DisableAntiforgery();
 
 app.MapPost("/api/text/generate", async (
@@ -374,57 +275,6 @@ app.MapPost("/api/videos/generate", async (
         quality: request.Quality, originalVideoUrl: null, requestedAspect: null, detectedAspect: null, ct: ct);
 
     return Results.Ok(result);
-});
-
-app.MapPost("/api/videos/compare", async (
-    CompareVideoRequest request,
-    OpenAiVideoService openAiService,
-    NanoBananaVideoService nanoBananaService,
-    AppDbContext db,
-    CancellationToken ct) =>
-{
-    if (string.IsNullOrWhiteSpace(request.Prompt))
-        return Results.BadRequest("Prompt is required.");
-
-    // Run both providers in parallel; a failure in one must not sink the other.
-    var openAiTask = TryGenerateVideoAsync(openAiService,
-        new GenerateVideoRequest
-        {
-            Provider = VideoProvider.OpenAI,
-            Prompt = request.Prompt,
-            Model = "sora-2",
-            Size = request.Size,
-            Quality = request.Quality,
-            DurationSeconds = request.DurationSeconds,
-        },
-        VideoProvider.OpenAI, ct);
-
-    var nanoBananaTask = TryGenerateVideoAsync(nanoBananaService,
-        new GenerateVideoRequest
-        {
-            Provider = VideoProvider.NanoBanana,
-            Prompt = request.Prompt,
-            Model = null,
-            Size = request.Size,
-            Quality = request.Quality,
-            DurationSeconds = request.DurationSeconds,
-        },
-        VideoProvider.NanoBanana, ct);
-
-    await Task.WhenAll(openAiTask, nanoBananaTask);
-
-    var openAiResult = await openAiTask;
-    var nanoBananaResult = await nanoBananaTask;
-
-    // Persist successful results sequentially (DbContext is not thread-safe), tagged as comparison.
-    if (string.IsNullOrEmpty(openAiResult.Error))
-        await SaveVideoAsync(db, openAiResult, isEdit: false, isComparison: true,
-            quality: request.Quality, originalVideoUrl: null, requestedAspect: null, detectedAspect: null, ct: ct);
-    if (string.IsNullOrEmpty(nanoBananaResult.Error))
-        await SaveVideoAsync(db, nanoBananaResult, isEdit: false, isComparison: true,
-            quality: request.Quality, originalVideoUrl: null, requestedAspect: null, detectedAspect: null, ct: ct);
-
-    return Results.Ok(new CompareVideosResponse([openAiResult, nanoBananaResult]));
 });
 
 app.MapPost("/api/videos/edit", async (
@@ -501,68 +351,6 @@ app.MapPost("/api/videos/edit", async (
         EstimatedCost: result.EstimatedCost,
         Status: ContentStatus.Draft.ToString(),
         Message: "Video edit generated successfully."));
-}).DisableAntiforgery();
-
-app.MapPost("/api/videos/edit/compare", async (
-    IFormFile sourceVideo,
-    [FromForm] string prompt,
-    [FromForm] string? size,
-    [FromForm] string? quality,
-    [FromForm] int? durationSeconds,
-    OpenAiVideoService openAiService,
-    NanoBananaVideoService nanoBananaService,
-    AppDbContext db,
-    CancellationToken ct) =>
-{
-    if (string.IsNullOrWhiteSpace(prompt))
-        return Results.BadRequest("Prompt is required.");
-
-    var (bytes, originalName, contentType, error) = await ReadVideoBytesAsync(sourceVideo, ct);
-    if (error is not null)
-        return error;
-
-    var (width, height) = VideoMetadata.ReadDimensions(bytes);
-    var detectedAspect = VideoMetadata.InferAspectRatio(width, height);
-    var requestedSize = string.IsNullOrWhiteSpace(size) ? null : size;
-    var requestedAspect = requestedSize is null ? null : VideoSizes.AspectFor(requestedSize);
-    var resolvedQuality = string.IsNullOrWhiteSpace(quality) ? "medium" : quality;
-    var resolvedDuration = durationSeconds ?? 6;
-
-    EditVideoRequest BuildRequest(VideoProvider p, string m) => new()
-    {
-        Provider = p,
-        VideoBytes = bytes,
-        OriginalFileName = originalName,
-        ContentType = contentType,
-        Prompt = prompt,
-        Model = m,
-        Size = requestedSize,
-        DetectedAspectRatio = detectedAspect,
-        Quality = resolvedQuality,
-        DurationSeconds = resolvedDuration,
-    };
-
-    // One source upload, edited by both providers in parallel (partial failures tolerated).
-    var openAiTask = TryEditVideoAsync(openAiService, BuildRequest(VideoProvider.OpenAI, "sora-2"), VideoProvider.OpenAI, ct);
-    var nanoBananaTask = TryEditVideoAsync(nanoBananaService, BuildRequest(VideoProvider.NanoBanana, "veo"), VideoProvider.NanoBanana, ct);
-
-    await Task.WhenAll(openAiTask, nanoBananaTask);
-
-    var openAiResult = await openAiTask;
-    var nanoBananaResult = await nanoBananaTask;
-
-    if (string.IsNullOrEmpty(openAiResult.Error))
-        await SaveVideoAsync(db, openAiResult, isEdit: true, isComparison: true,
-            quality: resolvedQuality, originalVideoUrl: null, requestedAspect: requestedAspect, detectedAspect: detectedAspect, ct: ct);
-    if (string.IsNullOrEmpty(nanoBananaResult.Error))
-        await SaveVideoAsync(db, nanoBananaResult, isEdit: true, isComparison: true,
-            quality: resolvedQuality, originalVideoUrl: null, requestedAspect: requestedAspect, detectedAspect: detectedAspect, ct: ct);
-
-    return Results.Ok(new CompareVideoEditResponse(
-        SourceFileName: originalName,
-        RequestedAspectRatio: requestedAspect,
-        DetectedAspectRatio: detectedAspect,
-        Results: [openAiResult, nanoBananaResult]));
 }).DisableAntiforgery();
 
 // ---------------- Status workflow ----------------
@@ -873,49 +661,6 @@ static async Task SaveEditAsync(
     await db.SaveChangesAsync(ct);
 }
 
-// Runs a provider generation, capturing failures as an error result (with per-provider timing).
-static async Task<(GenerateImageResponse Result, long ElapsedMs)> TryGenerateAsync(
-    IImageGenerationService service,
-    GenerateImageRequest request,
-    string provider,
-    string model,
-    CancellationToken ct)
-{
-    var sw = Stopwatch.StartNew();
-    try
-    {
-        var result = await service.GenerateImageAsync(request, ct);
-        sw.Stop();
-        return (result, sw.ElapsedMilliseconds);
-    }
-    catch (Exception ex)
-    {
-        sw.Stop();
-        return (
-            new GenerateImageResponse("", provider, model, request.Prompt, "", "", Error: ex.Message),
-            sw.ElapsedMilliseconds);
-    }
-}
-
-// Runs a provider edit, capturing failures as an error result.
-static async Task<EditImageResponse> TryEditAsync(
-    IImageGenerationService service,
-    EditImageRequest request,
-    string provider,
-    string model,
-    CancellationToken ct)
-{
-    try
-    {
-        return await service.EditImageAsync(request, ct);
-    }
-    catch (Exception ex)
-    {
-        return new EditImageResponse("", provider, model, request.Prompt, request.OriginalFileName,
-            request.OriginalImageUrl, "", "", 0, Error: ex.Message);
-    }
-}
-
 // Simple per-provider cost estimate for the prototype (per generated image).
 static decimal CostForImage(string provider) =>
     provider.Equals("NanoBanana", StringComparison.OrdinalIgnoreCase) ? 0.039m : 0.04m;
@@ -954,50 +699,6 @@ static async Task SaveVideoAsync(
         EstimatedCost = result.EstimatedCost,
     });
     await db.SaveChangesAsync(ct);
-}
-
-// Runs a provider video generation, capturing failures as an error result (partial-failure tolerant).
-static async Task<VideoResult> TryGenerateVideoAsync(
-    IVideoGenerationService service,
-    GenerateVideoRequest request,
-    VideoProvider provider,
-    CancellationToken ct)
-{
-    var sw = Stopwatch.StartNew();
-    try
-    {
-        return await service.GenerateVideoAsync(request, ct);
-    }
-    catch (Exception ex)
-    {
-        sw.Stop();
-        var size = VideoSizes.Snap(request.Size);
-        return new VideoResult(Guid.Empty, provider, request.Model ?? "", request.Prompt, "", "",
-            request.DurationSeconds, size, VideoSizes.AspectFor(size), sw.ElapsedMilliseconds, 0m, "Failed", DateTime.UtcNow, ex.Message);
-    }
-}
-
-// Runs a provider video edit, capturing failures as an error result.
-static async Task<VideoResult> TryEditVideoAsync(
-    IVideoGenerationService service,
-    EditVideoRequest request,
-    VideoProvider provider,
-    CancellationToken ct)
-{
-    var sw = Stopwatch.StartNew();
-    try
-    {
-        return await service.EditVideoAsync(request, ct);
-    }
-    catch (Exception ex)
-    {
-        sw.Stop();
-        var size = request.Size is { Length: > 0 }
-            ? VideoSizes.Snap(request.Size)
-            : VideoSizes.SizeForAspect(request.DetectedAspectRatio);
-        return new VideoResult(Guid.Empty, provider, request.Model, request.Prompt, "", "",
-            request.DurationSeconds, size, VideoSizes.AspectFor(size), sw.ElapsedMilliseconds, 0m, "Failed", DateTime.UtcNow, ex.Message);
-    }
 }
 
 // ----- Unified Social Post mapping -----

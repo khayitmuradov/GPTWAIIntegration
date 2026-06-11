@@ -13,6 +13,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/workspace/workspace').then((m) => m.Workspace),
       },
       {
+        path: 'compare',
+        title: 'Compare · AI Workspace',
+        loadComponent: () => import('./features/compare/compare').then((m) => m.Compare),
+      },
+      {
         path: 'history',
         title: 'History · AI Workspace',
         loadComponent: () => import('./features/history/history').then((m) => m.History),

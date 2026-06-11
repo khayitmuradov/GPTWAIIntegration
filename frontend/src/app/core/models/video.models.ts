@@ -35,14 +35,6 @@ export interface VideoResult {
   error?: string | null;
 }
 
-/** Request body for POST /api/videos/compare. */
-export interface CompareVideoRequest {
-  prompt: string;
-  size?: string;
-  quality?: string;
-  durationSeconds: number;
-}
-
 /** A named video size preset (pixel resolution + aspect glyph), mirroring image SIZE_PRESETS. */
 export interface VideoSizePreset {
   id: string;
@@ -74,11 +66,6 @@ export const VIDEO_SIZE_PRESETS: VideoSizePreset[] = [
   vPreset('port-1080', 'Portrait 1080p', 1080, 1920),
 ];
 
-/** Response from POST /api/videos/compare. */
-export interface CompareVideosResponse {
-  results: VideoResult[];
-}
-
 /** Response from POST /api/videos/edit (single provider). */
 export interface EditVideoResponse {
   videoId: string;
@@ -98,12 +85,4 @@ export interface EditVideoResponse {
   estimatedCost: number;
   status: string;
   message: string;
-}
-
-/** Response from POST /api/videos/edit/compare. */
-export interface CompareVideoEditResponse {
-  sourceFileName: string;
-  requestedAspectRatio?: string | null;
-  detectedAspectRatio?: string | null;
-  results: VideoResult[];
 }

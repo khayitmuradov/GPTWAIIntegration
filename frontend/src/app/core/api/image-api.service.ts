@@ -2,9 +2,6 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
-  CompareEditResponse,
-  CompareImagesRequest,
-  CompareImagesResponse,
   EditImageResponse,
   GenerateImageRequest,
   GenerateImageResponse,
@@ -33,10 +30,6 @@ export class ImageApiService {
     return this.http.post<GenerateImageResponse>(ENDPOINTS.imageGenerate, body);
   }
 
-  compare(input: CompareImagesRequest): Observable<CompareImagesResponse> {
-    return this.http.post<CompareImagesResponse>(ENDPOINTS.imageCompare, input);
-  }
-
   /** Image-to-image editing with a single provider (multipart/form-data). */
   edit(input: {
     file: File;
@@ -48,17 +41,6 @@ export class ImageApiService {
     const form = this.buildEditForm(input);
     form.append('provider', String(toProviderWire(input.provider)));
     return this.http.post<EditImageResponse>(ENDPOINTS.imageEdit, form);
-  }
-
-  /** Image editing across both providers for side-by-side comparison. */
-  editCompare(input: {
-    file: File;
-    prompt: string;
-    size?: string;
-    quality?: string;
-  }): Observable<CompareEditResponse> {
-    const form = this.buildEditForm(input);
-    return this.http.post<CompareEditResponse>(ENDPOINTS.imageEditCompare, form);
   }
 
   private buildEditForm(input: {

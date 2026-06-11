@@ -12,6 +12,7 @@ import { GenerationRecord, TextRecord } from '../../../core/models/history.model
 import { downloadImage, resolveImageUrl } from '../../../core/services/media.util';
 import { ToastService } from '../../../core/services/toast.service';
 import { WorkspaceStore } from '../../../core/services/workspace-store';
+import { CompareStore } from '../../../core/services/compare-store';
 import { Button } from '../../../shared/ui/button/button';
 import { Icon } from '../../../shared/ui/icon/icon';
 import { Spinner } from '../../../shared/ui/spinner/spinner';
@@ -39,6 +40,7 @@ export class PostDetails {
   private readonly api = inject(SocialPostsApiService);
   private readonly toast = inject(ToastService);
   private readonly store = inject(WorkspaceStore);
+  private readonly compare = inject(CompareStore);
 
   protected readonly statuses = KANBAN_COLUMNS;
 
@@ -150,5 +152,13 @@ export class PostDetails {
     if (it?.imageUrl) {
       await downloadImage(it.imageUrl);
     }
+  }
+
+  /** Preload this image into the Compare workspace and open it. */
+  protected compareThis(): void {
+    const it = this.item();
+    if (!it || it.type === 'text') return;
+    this.compare.preloadImage(it.id);
+    this.router.navigate(['/compare']);
   }
 }

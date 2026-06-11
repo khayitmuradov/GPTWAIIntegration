@@ -5,16 +5,12 @@ import { VideoProvider } from '../models/video.models';
 /** Absolute backend endpoints, derived from the configured base URL. */
 export const ENDPOINTS = {
   imageGenerate: `${environment.apiUrl}/api/images/generate`,
-  imageCompare: `${environment.apiUrl}/api/images/compare`,
   imageEdit: `${environment.apiUrl}/api/images/edit`,
-  imageEditCompare: `${environment.apiUrl}/api/images/edit/compare`,
   imageHistory: `${environment.apiUrl}/api/images/history`,
   textHistory: `${environment.apiUrl}/api/texts/history`,
   textGenerate: `${environment.apiUrl}/api/text/generate`,
   videoGenerate: `${environment.apiUrl}/api/videos/generate`,
-  videoCompare: `${environment.apiUrl}/api/videos/compare`,
   videoEdit: `${environment.apiUrl}/api/videos/edit`,
-  videoEditCompare: `${environment.apiUrl}/api/videos/edit/compare`,
   videoHistory: `${environment.apiUrl}/api/videos/history`,
   socialPosts: `${environment.apiUrl}/api/social-posts`,
 } as const;

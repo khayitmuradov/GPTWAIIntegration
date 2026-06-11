@@ -10,7 +10,6 @@ import { GenerationRecord, TextRecord } from '../models/history.models';
 
 export type ContentType = 'image' | 'video' | 'text';
 export type ActionType = 'generate' | 'edit';
-export type GenMode = 'single' | 'compare';
 
 /** Metadata shown when a generation is reopened from history. */
 export interface ReopenMeta {
@@ -33,7 +32,6 @@ export class WorkspaceStore {
   // Composer inputs
   readonly contentType = signal<ContentType>('image');
   readonly action = signal<ActionType>('generate');
-  readonly mode = signal<GenMode>('single');
   readonly prompt = signal('');
   readonly provider = signal<ImageProvider>('OpenAI');
   readonly sizeId = signal('story');
@@ -59,12 +57,9 @@ export class WorkspaceStore {
 
   // Per-flow results
   readonly imageResult = signal<GenerateImageResponse | null>(null);
-  readonly compareResults = signal<GenerateImageResponse[]>([]);
   readonly textResult = signal<string | null>(null);
   readonly editResult = signal<EditImageResponse | null>(null);
-  readonly editCompareResults = signal<EditImageResponse[]>([]);
   readonly videoResult = signal<VideoResult | null>(null);
-  readonly videoCompareResults = signal<VideoResult[]>([]);
 
   /** Metadata for a reopened-from-history generation (null for fresh work). */
   readonly meta = signal<ReopenMeta | null>(null);
@@ -72,12 +67,9 @@ export class WorkspaceStore {
   /** Clear all generated results (keeps composer inputs). */
   private clearResults(): void {
     this.imageResult.set(null);
-    this.compareResults.set([]);
     this.textResult.set(null);
     this.editResult.set(null);
-    this.editCompareResults.set([]);
     this.videoResult.set(null);
-    this.videoCompareResults.set([]);
   }
 
   /**
@@ -91,7 +83,6 @@ export class WorkspaceStore {
 
     this.contentType.set('image');
     this.action.set('generate');
-    this.mode.set('single');
     this.prompt.set('');
     this.provider.set('OpenAI');
     this.sizeId.set('story');
@@ -118,7 +109,6 @@ export class WorkspaceStore {
     this.clearResults();
     this.contentType.set('image');
     this.action.set(isEdit ? 'edit' : 'generate');
-    this.mode.set('single');
     this.prompt.set(r.prompt);
     this.provider.set(this.toProvider(r.provider));
     if (r.size) {
@@ -167,7 +157,6 @@ export class WorkspaceStore {
     this.clearResults();
     this.contentType.set('text');
     this.action.set('generate');
-    this.mode.set('single');
     this.prompt.set(r.prompt);
     this.provider.set(this.toProvider(r.provider));
     this.textResult.set(r.generatedText);

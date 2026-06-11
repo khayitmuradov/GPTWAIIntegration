@@ -12,6 +12,7 @@ import {
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { ModelLabelPipe, ProviderLabelPipe } from '../../shared/ui/display.pipes';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { ConnectedPosition, OverlayModule } from '@angular/cdk/overlay';
 import { ImageApiService } from '../../core/api/image-api.service';
 import { TextApiService } from '../../core/api/text-api.service';
@@ -37,29 +38,16 @@ import {
 } from '../../core/models/video.models';
 import { copyToClipboard, downloadImage, resolveImageUrl } from '../../core/services/media.util';
 import { ToastService } from '../../core/services/toast.service';
-import {
-  ActionType,
-  ContentType,
-  GenMode,
-  WorkspaceStore,
-} from '../../core/services/workspace-store';
+import { ActionType, ContentType, WorkspaceStore } from '../../core/services/workspace-store';
 import { Button } from '../../shared/ui/button/button';
 import { Icon, IconName } from '../../shared/ui/icon/icon';
 import { Spinner } from '../../shared/ui/spinner/spinner';
 import { EmptyState } from '../../shared/ui/empty-state/empty-state';
 import { ImageResultCard } from './image-result-card/image-result-card';
-import { ComparisonCard } from './comparison-card/comparison-card';
 import { VideoUpload } from './video-upload/video-upload';
 
 /** Discriminator for which result view to render. */
-type ResultMode =
-  | 'image'
-  | 'compare'
-  | 'edit'
-  | 'edit-compare'
-  | 'text'
-  | 'video'
-  | 'video-compare';
+type ResultMode = 'image' | 'edit' | 'text' | 'video';
 
 interface Choice<T> {
   id: T;
@@ -86,7 +74,6 @@ const MAX_FILE_BYTES = 10 * 1024 * 1024;
     Spinner,
     EmptyState,
     ImageResultCard,
-    ComparisonCard,
     VideoUpload,
   ],
   templateUrl: './workspace.html',
@@ -98,6 +85,7 @@ export class Workspace {
   private readonly videoApi = inject(VideoApiService);
   private readonly toast = inject(ToastService);
   private readonly store = inject(WorkspaceStore);
+  private readonly router = inject(Router);
 
   protected readonly providers = PROVIDER_LIST;
   protected readonly sizes = SIZE_PRESETS;
@@ -121,7 +109,6 @@ export class Workspace {
   // ----- Persistable workspace state (lives in the memory-only store) -----
   protected readonly contentType = this.store.contentType;
   protected readonly action = this.store.action;
-  protected readonly mode = this.store.mode;
   protected readonly prompt = this.store.prompt;
   protected readonly provider = this.store.provider;
   protected readonly sizeId = this.store.sizeId;
@@ -133,17 +120,14 @@ export class Workspace {
   protected readonly preserveRatio = this.store.preserveRatio;
   protected readonly videoFile = this.store.videoFile;
   protected readonly videoDetectedAspect = this.store.videoDetectedAspect;
-  protected readonly videoCompareResults = this.store.videoCompareResults;
 
   /** Model id for the selected video provider. */
   protected readonly videoModel = computed(() => VIDEO_PROVIDER_CONFIG[this.videoProvider()].model);
   protected readonly file = this.store.file;
   protected readonly previewUrl = this.store.previewUrl;
   protected readonly imageResult = this.store.imageResult;
-  protected readonly compareResults = this.store.compareResults;
   protected readonly textResult = this.store.textResult;
   protected readonly editResult = this.store.editResult;
-  protected readonly editCompareResults = this.store.editCompareResults;
   protected readonly videoResult = this.store.videoResult;
   protected readonly meta = this.store.meta;
 
@@ -172,16 +156,15 @@ export class Workspace {
   protected readonly isVideo = computed(() => this.contentType() === 'video');
   protected readonly isText = computed(() => this.contentType() === 'text');
   protected readonly isEdit = computed(() => this.action() === 'edit');
-  protected readonly isCompare = computed(() => this.mode() === 'compare');
 
   /** Edit toggle — image ("Edit Image") and video ("Edit Video"). */
   protected readonly showEditToggle = computed(() => this.isImage() || this.isVideo());
-  /** Compare toggle — image and video. */
-  protected readonly showModeSwitch = computed(() => this.isImage() || this.isVideo());
+  /** Compare link — shown for image and video; navigates to the dedicated Compare page. */
+  protected readonly showCompareLink = computed(() => this.isImage() || this.isVideo());
   /** Settings popover applies to image (model/size/quality) and video (model/aspect/quality/duration). */
   protected readonly showSettings = computed(() => this.isImage() || this.isVideo());
-  /** Model is a Single-mode concept (Compare uses every provider). */
-  protected readonly showModelInPopover = computed(() => this.isImage() && this.mode() === 'single');
+  /** Model selector — image only. */
+  protected readonly showModelInPopover = computed(() => this.isImage());
   protected readonly showUpload = computed(() => this.isImage() && this.isEdit());
   protected readonly showGenerate = computed(() => this.isImage() || this.isText() || this.isVideo());
 
@@ -223,23 +206,16 @@ export class Workspace {
   protected readonly settingsSummary = computed(() => {
     if (this.isVideo()) {
       const sizeLabel = this.preserveOnForEdit() ? 'Original' : this.videoSize();
-      const parts: string[] = [];
-      // Compare runs every provider, so the single model id is omitted (mirrors images).
-      if (!this.isCompare()) parts.push(this.videoModel());
-      parts.push(sizeLabel, this.videoQuality(), `${this.videoDuration()}s`);
-      return parts.join(' · ');
+      return [this.videoModel(), sizeLabel, this.videoQuality(), `${this.videoDuration()}s`].join(' · ');
     }
-    const parts: string[] = [];
-    if (!this.isCompare()) parts.push(this.providerModel());
-    parts.push(this.sizeLabel(), this.qualityLabel());
-    return parts.join(' · ');
+    return [this.providerModel(), this.sizeLabel(), this.qualityLabel()].join(' · ');
   });
 
   protected readonly resultMode = computed<ResultMode>(() => {
-    if (this.isVideo()) return this.isCompare() ? 'video-compare' : 'video';
+    if (this.isVideo()) return 'video';
     if (this.isText()) return 'text';
-    if (this.isEdit()) return this.isCompare() ? 'edit-compare' : 'edit';
-    return this.isCompare() ? 'compare' : 'image';
+    if (this.isEdit()) return 'edit';
+    return 'image';
   });
 
   // Adapters so the existing image cards can render edit responses.
@@ -247,18 +223,13 @@ export class Workspace {
     const r = this.editResult();
     return r ? this.toCard(r) : null;
   });
-  protected readonly editCompareCards = computed(() => this.editCompareResults().map((r) => this.toCard(r)));
-
   /** Whether any generated content exists (drives result visibility across navigation). */
   protected readonly hasOutput = computed(
     () =>
       !!this.imageResult() ||
-      this.compareResults().length > 0 ||
       !!this.textResult() ||
       !!this.editResult() ||
-      this.editCompareResults().length > 0 ||
-      !!this.videoResult() ||
-      this.videoCompareResults().length > 0,
+      !!this.videoResult(),
   );
 
   /** Results stay visible whenever there's content/activity — not just on focus. */
@@ -353,10 +324,9 @@ export class Workspace {
     this.error.set(null);
   }
 
-  /** Compare is a toggle: on → compare across providers, off → single. */
-  protected toggleCompare(): void {
-    this.mode.set(this.isCompare() ? 'single' : 'compare');
-    this.error.set(null);
+  /** Comparison now lives on a dedicated page that compares any two existing generations. */
+  protected goToCompare(): void {
+    this.router.navigate(['/compare']);
   }
 
   // ----- File upload -----
@@ -398,13 +368,9 @@ export class Workspace {
     this.error.set(null);
     this.meta.set(null);
 
-    // Video flows mirror the image flows (generate / compare / edit / edit-compare).
+    // Video flows mirror the image flows (generate / edit).
     if (this.isVideo()) {
-      if (this.isEdit()) {
-        this.isCompare() ? this.runVideoEditCompare(prompt) : this.runVideoEdit(prompt);
-      } else {
-        this.isCompare() ? this.runVideoCompare(prompt) : this.runVideo(prompt);
-      }
+      this.isEdit() ? this.runVideoEdit(prompt) : this.runVideo(prompt);
       return;
     }
 
@@ -414,11 +380,7 @@ export class Workspace {
     }
 
     // Image flows.
-    if (this.isEdit()) {
-      this.isCompare() ? this.runEditCompare(prompt) : this.runEditSingle(prompt);
-    } else {
-      this.isCompare() ? this.runCompare(prompt) : this.runImage(prompt);
-    }
+    this.isEdit() ? this.runEditSingle(prompt) : this.runImage(prompt);
   }
 
   private runImage(prompt: string): void {
@@ -431,16 +393,6 @@ export class Workspace {
         },
         error: () => this.fail('Generation failed. Check the backend and try again.'),
       });
-  }
-
-  private runCompare(prompt: string): void {
-    this.imageApi.compare({ prompt, size: this.sizeValue(), quality: this.quality() }).subscribe({
-      next: (res) => {
-        this.compareResults.set(res.results ?? []);
-        this.loading.set(false);
-      },
-      error: () => this.fail('Comparison failed. Check the backend and try again.'),
-    });
   }
 
   private runText(prompt: string): void {
@@ -473,23 +425,6 @@ export class Workspace {
       });
   }
 
-  private runVideoCompare(prompt: string): void {
-    this.videoApi
-      .compare({
-        prompt,
-        size: this.videoSize(),
-        quality: this.videoQuality(),
-        durationSeconds: this.videoDuration(),
-      })
-      .subscribe({
-        next: (res) => {
-          this.videoCompareResults.set(res.results ?? []);
-          this.loading.set(false);
-        },
-        error: () => this.fail('Video comparison failed. Check the backend and try again.'),
-      });
-  }
-
   private runVideoEdit(prompt: string): void {
     const file = this.videoFile();
     if (!file) {
@@ -515,31 +450,6 @@ export class Workspace {
         },
         error: () =>
           this.fail('Video edit failed. Check the backend and try again — it can take a minute.'),
-      });
-  }
-
-  private runVideoEditCompare(prompt: string): void {
-    const file = this.videoFile();
-    if (!file) {
-      this.fail('Please upload a video to edit.');
-      return;
-    }
-    this.videoApi
-      .editCompare({
-        file,
-        prompt,
-        size: this.videoSize(),
-        quality: this.videoQuality(),
-        durationSeconds: this.videoDuration(),
-        preserveOriginalRatio: this.preserveRatio(),
-      })
-      .subscribe({
-        next: (res) => {
-          this.videoDetectedAspect.set(res.detectedAspectRatio ?? null);
-          this.videoCompareResults.set(res.results ?? []);
-          this.loading.set(false);
-        },
-        error: () => this.fail('Video edit comparison failed. Check the backend and try again.'),
       });
   }
 
@@ -610,28 +520,9 @@ export class Workspace {
       });
   }
 
-  private runEditCompare(prompt: string): void {
-    const file = this.file();
-    if (!file) {
-      this.fail('Please upload an image to edit.');
-      return;
-    }
-    this.imageApi.editCompare({ file, prompt, size: this.sizeValue(), quality: this.quality() }).subscribe({
-      next: (res) => {
-        this.editCompareResults.set(res.results ?? []);
-        this.loading.set(false);
-      },
-      error: () => this.fail('Edit comparison failed. Check the backend and try again.'),
-    });
-  }
-
   private fail(message: string): void {
     this.error.set(message);
     this.loading.set(false);
-  }
-
-  protected tagFor(index: number): string {
-    return String.fromCharCode(65 + index);
   }
 
   protected async copyText(): Promise<void> {

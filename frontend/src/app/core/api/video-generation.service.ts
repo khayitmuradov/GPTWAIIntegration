@@ -2,9 +2,6 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
-  CompareVideoEditResponse,
-  CompareVideoRequest,
-  CompareVideosResponse,
   EditVideoResponse,
   GenerateVideoRequest,
   VideoProvider,
@@ -36,10 +33,6 @@ export class VideoApiService {
     return this.http.post<VideoResult>(ENDPOINTS.videoGenerate, body);
   }
 
-  compare(input: CompareVideoRequest): Observable<CompareVideosResponse> {
-    return this.http.post<CompareVideosResponse>(ENDPOINTS.videoCompare, input);
-  }
-
   /** Video-to-video editing with a single provider (multipart/form-data). */
   edit(input: {
     file: File;
@@ -55,19 +48,6 @@ export class VideoApiService {
     form.append('provider', input.provider);
     form.append('model', input.model);
     return this.http.post<EditVideoResponse>(ENDPOINTS.videoEdit, form);
-  }
-
-  /** Video editing across both providers for side-by-side comparison. */
-  editCompare(input: {
-    file: File;
-    prompt: string;
-    size?: string | null;
-    quality: string;
-    durationSeconds: number;
-    preserveOriginalRatio: boolean;
-  }): Observable<CompareVideoEditResponse> {
-    const form = this.buildEditForm(input);
-    return this.http.post<CompareVideoEditResponse>(ENDPOINTS.videoEditCompare, form);
   }
 
   private buildEditForm(input: {

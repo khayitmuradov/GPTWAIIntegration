@@ -30,18 +30,6 @@ export interface GenerateImageResponse {
   error?: string | null;
 }
 
-/** Request body for POST /api/images/compare. */
-export interface CompareImagesRequest {
-  prompt: string;
-  size?: string;
-  quality?: string;
-}
-
-/** Response from POST /api/images/compare. */
-export interface CompareImagesResponse {
-  results: GenerateImageResponse[];
-}
-
 /** Response from POST /api/images/edit (image-to-image editing). */
 export interface EditImageResponse {
   imageId: string;
@@ -54,11 +42,6 @@ export interface EditImageResponse {
   publicUrl: string;
   generationTimeMs: number;
   error?: string | null;
-}
-
-/** Response from POST /api/images/edit/compare. */
-export interface CompareEditResponse {
-  results: EditImageResponse[];
 }
 
 /** Option descriptor used by the quality control. */

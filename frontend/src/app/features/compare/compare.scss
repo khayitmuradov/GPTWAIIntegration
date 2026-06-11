@@ -1,0 +1,327 @@
+@use 'variables' as *;
+@use 'mixins' as *;
+
+:host {
+  display: block;
+}
+
+// ---------------- Header ----------------
+.compare__head {
+  margin-bottom: $space-5;
+}
+
+.compare__title {
+  font-size: 2rem;
+}
+
+.compare__sub {
+  margin-top: $space-2;
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+  max-width: 70ch;
+}
+
+// ---------------- Switch + clear ----------------
+.compare__switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $space-4;
+  flex-wrap: wrap;
+  margin-bottom: $space-6;
+}
+
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+}
+
+.seg__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: $space-2;
+  padding: $space-2 $space-4;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: background $dur $ease, color $dur $ease;
+
+  & + .seg__btn {
+    border-left: 1px solid var(--border-strong);
+  }
+
+  &:hover {
+    color: var(--text-primary);
+  }
+
+  &.active {
+    background: var(--accent);
+    color: #fff;
+  }
+}
+
+.compare__clear {
+  display: inline-flex;
+  align-items: center;
+  gap: $space-2;
+  padding: $space-2 $space-3;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color $dur $ease, border-color $dur $ease;
+
+  &:hover {
+    color: var(--danger);
+    border-color: var(--danger);
+  }
+}
+
+// ---------------- Loading / error states ----------------
+.state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: $space-3;
+  padding: $space-10 $space-4;
+  text-align: center;
+  color: var(--text-secondary);
+
+  &--error {
+    color: var(--danger);
+  }
+}
+
+// ---------------- Two-column layout ----------------
+.compare__body {
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  gap: $space-6;
+  align-items: start;
+
+  @include down($bp-lg) {
+    grid-template-columns: 1fr;
+  }
+}
+
+// ---------------- Left: selectable content ----------------
+.picker {
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  padding: $space-4;
+  position: sticky;
+  top: $space-4;
+  max-height: calc(100vh - #{$navbar-height} - #{$space-8});
+  overflow-y: auto;
+  @include thin-scrollbar;
+
+  @include down($bp-lg) {
+    position: static;
+    max-height: none;
+  }
+}
+
+.picker__grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: $space-3;
+}
+
+.pick {
+  display: flex;
+  flex-direction: column;
+  gap: $space-2;
+  padding: $space-2;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color $dur $ease, box-shadow $dur $ease;
+
+  &:hover:not(.pick--disabled) {
+    border-color: var(--accent);
+  }
+
+  &--selected {
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+
+  &--disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+}
+
+.pick__media {
+  position: relative;
+  display: block;
+  aspect-ratio: 1 / 1;
+  background: var(--bg-surface-2);
+  overflow: hidden;
+
+  img,
+  video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+}
+
+.pick__badge {
+  position: absolute;
+  top: $space-2;
+  left: $space-2;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.78rem;
+}
+
+.pick__glyph {
+  position: absolute;
+  bottom: $space-2;
+  right: $space-2;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+}
+
+.pick__caption {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pick__provider {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.pick__prompt {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  @include clamp-lines(2);
+}
+
+// ---------------- Right: comparison stage ----------------
+.stage {
+  min-width: 0;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: $space-5;
+  align-items: start;
+
+  @include down($bp-md) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.panel__head {
+  display: flex;
+  align-items: center;
+  gap: $space-3;
+  padding: $space-3 $space-4;
+  border-bottom: 1px solid var(--border);
+}
+
+.panel__tag {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.82rem;
+  flex-shrink: 0;
+}
+
+.panel__provider {
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.panel__media {
+  background: var(--bg-surface-2);
+
+  img,
+  video {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 60vh;
+    object-fit: contain;
+  }
+
+  &--video video {
+    background: #000;
+  }
+}
+
+// ---------------- Metadata (aligned under media) ----------------
+.meta {
+  display: flex;
+  flex-direction: column;
+}
+
+.meta__row {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: $space-3;
+  padding: $space-3 $space-4;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.85rem;
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  dt {
+    color: var(--text-muted);
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-weight: 700;
+    align-self: center;
+  }
+
+  dd {
+    margin: 0;
+    color: var(--text-secondary);
+    word-break: break-word;
+  }
+
+  &--wide dd {
+    color: var(--text-primary);
+    line-height: 1.55;
+  }
+}
