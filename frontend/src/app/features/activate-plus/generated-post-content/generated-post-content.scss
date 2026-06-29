@@ -1,0 +1,19 @@
+@use 'variables' as *;
+
+:host {
+  display: block;
+}
+
+.post__text {
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: var(--text-primary);
+  white-space: pre-line;
+}
+
+.post__tags {
+  margin-top: $space-4;
+  display: flex;
+  flex-wrap: wrap;
+  gap: $space-2;
+}

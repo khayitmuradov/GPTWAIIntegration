@@ -1,0 +1,11 @@
+<app-card>
+  <p class="post__text">{{ text() }}</p>
+
+  @if (hashtags().length) {
+    <div class="post__tags">
+      @for (tag of hashtags(); track tag) {
+        <app-hashtag-chip [text]="tag" />
+      }
+    </div>
+  }
+</app-card>

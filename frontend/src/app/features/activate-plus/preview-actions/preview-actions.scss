@@ -1,0 +1,18 @@
+@use 'variables' as *;
+
+:host {
+  display: block;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $space-4;
+  flex-wrap: wrap;
+}
+
+.actions__buttons {
+  display: flex;
+  gap: $space-3;
+}
