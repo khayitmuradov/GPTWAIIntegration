@@ -1,0 +1,8 @@
+<div
+  class="bar"
+  role="img"
+  [attr.aria-label]="'Company ' + companyScore() + '%, benchmark ' + benchmarkScore() + '%'"
+>
+  <div class="bar__fill" [style.width.%]="fill()" [style.background]="color() || 'var(--accent)'"></div>
+  <span class="bar__marker" [style.left.%]="marker()"></span>
+</div>

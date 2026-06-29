@@ -1,0 +1,13 @@
+<app-card>
+  <p class="insight__title">{{ title() }}</p>
+  <p class="insight__score">{{ companyScore() }}%</p>
+  @if (comparison()) {
+    <p class="insight__comparison">{{ comparison() }}</p>
+  }
+  <app-score-bar
+    class="insight__bar"
+    [companyScore]="companyScore()"
+    [benchmarkScore]="benchmarkScore()"
+    [color]="color()"
+  />
+</app-card>

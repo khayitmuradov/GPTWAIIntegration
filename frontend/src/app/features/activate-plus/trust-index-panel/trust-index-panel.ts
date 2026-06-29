@@ -1,14 +1,17 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { Card } from '../../../shared/ui/card/card';
+import { InsightCard } from '../insight-card/insight-card';
+import { SuggestedPostsSection } from '../suggested-posts-section/suggested-posts-section';
+import { SuggestionItem } from '../suggestion-item/suggestion-item';
 
 /**
- * Left-column panel. Will host Trust Index highlights, suggested posts and
- * data-source info. Phase 1: placeholder surface only.
+ * Left-column panel composing the Trust Index UI: insight cards + a suggested-
+ * posts section. Phase 2.1 supplies placeholder values directly in the template
+ * to demonstrate layout — no data, services, or business logic.
  */
 @Component({
   selector: 'app-trust-index-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Card],
+  imports: [InsightCard, SuggestedPostsSection, SuggestionItem],
   templateUrl: './trust-index-panel.html',
   styleUrl: './trust-index-panel.scss',
 })

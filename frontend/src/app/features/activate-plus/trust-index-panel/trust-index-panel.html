@@ -1,4 +1,29 @@
-<app-card>
-  <h2 class="panel__title">Trust Index Panel</h2>
-  <p class="panel__hint">Trust Index highlights, suggested posts and data sources will appear here.</p>
-</app-card>
+<div class="trust-index">
+  <h2 class="trust-index__heading">Trust Index highlights</h2>
+
+  <!-- Placeholder values, supplied here only to demonstrate layout (Phase 2.1). -->
+  <app-insight-card
+    title="Psychological Safety"
+    [companyScore]="84"
+    [benchmarkScore]="72"
+    comparison="+12pp above sector average"
+    color="#17926a"
+  />
+  <app-insight-card
+    title="Leadership Trust"
+    [companyScore]="78"
+    [benchmarkScore]="69"
+    comparison="+9pp above sector average"
+    color="#ff1628"
+  />
+
+  <app-suggested-posts-section>
+    <app-suggestion-item
+      title="Celebrate your Psychological Safety score"
+      color="#17926a"
+      [selected]="true"
+    />
+    <app-suggestion-item title="Highlight your leadership trust gains" color="#ff1628" />
+    <app-suggestion-item title="Share your certification milestone" color="#f5a524" />
+  </app-suggested-posts-section>
+</div>

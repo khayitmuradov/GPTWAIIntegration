@@ -1,0 +1,28 @@
+@use 'variables' as *;
+
+:host {
+  display: block;
+}
+
+.bar {
+  position: relative;
+  height: 8px;
+  background: var(--bg-active);
+  border: 1px solid var(--border);
+}
+
+.bar__fill {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  background: var(--accent);
+}
+
+// Benchmark marker — a thin vertical line slightly taller than the track.
+.bar__marker {
+  position: absolute;
+  inset-block: -2px;
+  width: 2px;
+  background: var(--text-primary);
+  transform: translateX(-1px);
+}

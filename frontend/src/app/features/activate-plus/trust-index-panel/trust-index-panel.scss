@@ -4,14 +4,14 @@
   display: block;
 }
 
-.panel__title {
+.trust-index {
+  display: flex;
+  flex-direction: column;
+  gap: $space-5;
+}
+
+.trust-index__heading {
   font-size: 1.05rem;
   font-weight: 700;
   color: var(--text-primary);
-}
-
-.panel__hint {
-  margin-top: $space-2;
-  color: var(--text-muted);
-  font-size: 0.88rem;
 }

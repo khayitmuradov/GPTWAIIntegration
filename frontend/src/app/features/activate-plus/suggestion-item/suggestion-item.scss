@@ -1,0 +1,33 @@
+@use 'variables' as *;
+@use 'mixins' as *;
+
+:host {
+  display: block;
+}
+
+.suggestion {
+  display: flex;
+  align-items: center;
+  gap: $space-3;
+  padding: $space-3;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+}
+
+.suggestion--selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.suggestion__indicator {
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  background: var(--accent);
+}
+
+.suggestion__title {
+  font-size: 0.9rem;
+  color: var(--text-primary);
+  @include clamp-lines(1);
+}
