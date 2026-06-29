@@ -1,29 +1,26 @@
 <div class="trust-index">
   <h2 class="trust-index__heading">Trust Index highlights</h2>
 
-  <!-- Placeholder values, supplied here only to demonstrate layout (Phase 2.1). -->
-  <app-insight-card
-    title="Psychological Safety"
-    [companyScore]="84"
-    [benchmarkScore]="72"
-    comparison="+12pp above sector average"
-    color="#17926a"
-  />
-  <app-insight-card
-    title="Leadership Trust"
-    [companyScore]="78"
-    [benchmarkScore]="69"
-    comparison="+9pp above sector average"
-    color="#ff1628"
-  />
+  @for (insight of insights; track insight.id) {
+    <app-insight-card
+      [title]="insight.title"
+      [companyScore]="insight.companyScore"
+      [benchmarkScore]="insight.benchmarkScore"
+      [comparison]="insight.comparison"
+      [color]="insight.color"
+    />
+  }
 
   <app-suggested-posts-section>
-    <app-suggestion-item
-      title="Celebrate your Psychological Safety score"
-      color="#17926a"
-      [selected]="true"
-    />
-    <app-suggestion-item title="Highlight your leadership trust gains" color="#ff1628" />
-    <app-suggestion-item title="Share your certification milestone" color="#f5a524" />
+    @for (post of suggestions; track post.id) {
+      <button
+        type="button"
+        class="suggestion-btn"
+        [attr.aria-pressed]="isSelected(post.id)"
+        (click)="select(post.id)"
+      >
+        <app-suggestion-item [title]="post.title" [color]="post.color" [selected]="isSelected(post.id)" />
+      </button>
+    }
   </app-suggested-posts-section>
 </div>

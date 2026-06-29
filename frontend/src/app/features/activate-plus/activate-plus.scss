@@ -5,8 +5,8 @@
   display: block;
 }
 
-// Two-column workspace: left (data) | right (preview). Collapses to one column
-// on smaller viewports, mirroring the Compare page's responsive grid.
+// Two-column workspace: left (data) | right (preview). Collapses to a single
+// stacked column on tablet/mobile, mirroring the Compare page's responsive grid.
 .activate-plus__body {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -15,5 +15,9 @@
 
   @include down($bp-lg) {
     grid-template-columns: 1fr;
+  }
+
+  @include down($bp-md) {
+    gap: $space-5;
   }
 }

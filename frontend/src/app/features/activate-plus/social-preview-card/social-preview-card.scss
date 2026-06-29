@@ -8,9 +8,9 @@
 .social {
   display: flex;
   flex-direction: column;
-  gap: $space-3;
-  min-height: 260px;
-  padding: $space-5;
+  gap: $space-4;
+  min-height: 280px;
+  padding: $space-6;
   background: var(--bg-surface-2);
   border: 1px solid var(--border);
 }
@@ -24,13 +24,13 @@
 .social__avatar {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   flex-shrink: 0;
   background: var(--accent);
   color: #fff;
   font-weight: 800;
-  font-size: 1rem;
+  font-size: 1.1rem;
 }
 
 .social__company {
@@ -41,39 +41,44 @@
 
 .social__name {
   font-weight: 700;
+  font-size: 1rem;
   color: var(--text-primary);
 }
 
 .social__cert {
-  font-size: 0.78rem;
+  margin-top: 2px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
   color: var(--text-muted);
 }
 
 .social__score {
   margin-top: $space-2;
-  font-size: 3rem;
+  font-size: 3.5rem;
   font-weight: 800;
   line-height: 1;
   letter-spacing: -0.03em;
-  color: var(--text-primary);
+  color: var(--accent);
 }
 
 .social__statement {
-  font-size: 1rem;
-  color: var(--text-secondary);
-  max-width: 36ch;
+  font-size: 1.1rem;
+  line-height: 1.4;
+  color: var(--text-primary);
+  max-width: 32ch;
 }
 
-// Pushed to the bottom-left of the "image".
+// GPTW badge placeholder, pushed to the bottom-left of the "image".
 .social__badge {
   align-self: flex-start;
   margin-top: auto;
-  padding: 6px $space-3;
-  font-size: 0.72rem;
-  font-weight: 700;
+  padding: $space-2 $space-3;
+  font-size: 0.7rem;
+  font-weight: 800;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--accent);
-  background: var(--bg-surface);
-  border: 1px solid var(--accent);
+  letter-spacing: 0.06em;
+  color: #fff;
+  background: var(--accent);
 }

@@ -1,19 +1,15 @@
 <div class="post-preview">
   <h2 class="post-preview__heading">Post preview</h2>
 
-  <!-- Placeholder values, supplied here only to demonstrate layout (Phase 2.2). -->
   <app-social-preview-card
-    companyName="Acme Corp"
-    certification="Certified · 2026"
-    score="84%"
-    statement="84% of our people say Acme Corp is a great place to work."
-    badgeLabel="Great Place To Work"
+    [companyName]="post().companyName"
+    [certification]="post().certification"
+    [score]="post().score"
+    [statement]="post().statement"
+    [badgeLabel]="post().badgeLabel"
   />
 
-  <app-generated-post-content
-    text="We're proud to be Great Place To Work Certified! Thank you to our incredible team for making Acme Corp somewhere people genuinely love to work."
-    [hashtags]="['#GreatPlaceToWork', '#EmployerBranding', '#CompanyCulture']"
-  />
+  <app-generated-post-content [text]="post().postText" [hashtags]="post().hashtags" />
 
   <app-preview-actions statusLabel="Pending Approval" />
 </div>

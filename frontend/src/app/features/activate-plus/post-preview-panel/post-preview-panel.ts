@@ -1,12 +1,12 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { SocialPreviewCard } from '../social-preview-card/social-preview-card';
 import { GeneratedPostContent } from '../generated-post-content/generated-post-content';
 import { PreviewActions } from '../preview-actions/preview-actions';
+import { SuggestedPost } from '../activate-plus.data';
 
 /**
- * Right-column panel composing the generated-post preview: social image card +
- * post content + action bar. Phase 2.2 supplies placeholder values directly in
- * the template to demonstrate layout — no data, services, or business logic.
+ * Right-column panel. Stateless/presentational — renders the preview for the
+ * `post` it is given (the page passes the currently selected suggestion).
  */
 @Component({
   selector: 'app-post-preview-panel',
@@ -15,4 +15,7 @@ import { PreviewActions } from '../preview-actions/preview-actions';
   templateUrl: './post-preview-panel.html',
   styleUrl: './post-preview-panel.scss',
 })
-export class PostPreviewPanel {}
+export class PostPreviewPanel {
+  /** The suggestion to preview. */
+  readonly post = input.required<SuggestedPost>();
+}

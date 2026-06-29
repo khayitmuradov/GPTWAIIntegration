@@ -2,10 +2,10 @@
   <app-activate-plus-header />
 
   <div class="activate-plus__body">
-    <!-- Left: Trust Index highlights, suggested posts, data sources (future) -->
-    <app-trust-index-panel />
+    <!-- Left: Trust Index highlights + selectable suggestions (owns the selection). -->
+    <app-trust-index-panel #trust />
 
-    <!-- Right: generated post preview, approval actions (future) -->
-    <app-post-preview-panel />
+    <!-- Right: preview driven by the panel's currently selected suggestion. -->
+    <app-post-preview-panel [post]="trust.selectedPost()" />
   </div>
 </div>

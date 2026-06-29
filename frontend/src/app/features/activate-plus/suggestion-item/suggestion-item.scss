@@ -9,12 +9,19 @@
   display: flex;
   align-items: center;
   gap: $space-3;
-  padding: $space-3;
+  padding: $space-3 $space-4;
   border: 1px solid var(--border);
   background: var(--bg-surface);
+  transition: background $dur $ease, border-color $dur $ease;
 }
 
-.suggestion--selected {
+.suggestion:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-hover);
+}
+
+.suggestion--selected,
+.suggestion--selected:hover {
   border-color: var(--accent);
   background: var(--accent-soft);
 }
@@ -24,10 +31,20 @@
   height: 10px;
   flex-shrink: 0;
   background: var(--accent);
+  transition: box-shadow $dur $ease;
+}
+
+// Stronger emphasis on the selected row's indicator.
+.suggestion--selected .suggestion__indicator {
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .suggestion__title {
   font-size: 0.9rem;
   color: var(--text-primary);
   @include clamp-lines(1);
+}
+
+.suggestion--selected .suggestion__title {
+  font-weight: 600;
 }
