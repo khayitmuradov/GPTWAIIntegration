@@ -1,13 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { InsightCard } from '../insight-card/insight-card';
 import { SuggestedPostsSection } from '../suggested-posts-section/suggested-posts-section';
 import { SuggestionItem } from '../suggestion-item/suggestion-item';
-import { SUGGESTED_POSTS, SuggestedPost, TRUST_INSIGHTS, TrustInsight } from '../activate-plus.data';
+import { SuggestedPost, TrustInsight } from '../activate-plus.models';
 
 /**
- * Left-column container. Owns the prototype's local placeholder data and tracks
- * the selected suggestion. Exposes `selectedPost` so the page can drive the
- * preview panel. The reusable child components stay stateless/presentational.
+ * Left-column presentational container: renders Trust Index insights and a
+ * selectable suggestion list from its inputs, and emits the chosen suggestion
+ * id. Holds no data of its own — the page owns the view model.
  */
 @Component({
   selector: 'app-trust-index-panel',
@@ -17,22 +17,25 @@ import { SUGGESTED_POSTS, SuggestedPost, TRUST_INSIGHTS, TrustInsight } from '..
   styleUrl: './trust-index-panel.scss',
 })
 export class TrustIndexPanel {
-  protected readonly insights: TrustInsight[] = TRUST_INSIGHTS;
-  protected readonly suggestions: SuggestedPost[] = SUGGESTED_POSTS;
+  readonly insights = input.required<TrustInsight[]>();
+  readonly suggestions = input.required<SuggestedPost[]>();
+  readonly selectedId = input.required<string>();
+  readonly selectSuggestion = output<string>();
 
-  /** Currently selected suggestion id (defaults to the first). */
-  private readonly selectedId = signal(SUGGESTED_POSTS[0].id);
-
-  /** The selected suggestion — read by the page to drive the preview panel. */
-  readonly selectedPost = computed<SuggestedPost>(
-    () => this.suggestions.find((s) => s.id === this.selectedId()) ?? this.suggestions[0],
+  /** Insight id → accent colour, so a suggestion's indicator matches its insight. */
+  private readonly colorByInsight = computed(
+    () => new Map(this.insights().map((i) => [i.id, i.color])),
   );
+
+  protected colorFor(insightId: string): string {
+    return this.colorByInsight().get(insightId) ?? '';
+  }
 
   protected isSelected(id: string): boolean {
     return this.selectedId() === id;
   }
 
   protected select(id: string): void {
-    this.selectedId.set(id);
+    this.selectSuggestion.emit(id);
   }
 }

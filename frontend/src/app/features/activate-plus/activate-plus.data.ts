@@ -1,51 +1,30 @@
 /**
- * Local placeholder data for the Activate+ prototype UI.
- *
- * Frontend-only — this is NOT fetched, parsed, or persisted. It exists purely to
- * demonstrate selection + preview behaviour in the prototype. Replace with real
- * Trust Index data in a later phase.
+ * Local placeholder data for the Activate+ prototype, plus the view-model
+ * assembler. Frontend-only — NOT fetched, parsed, or persisted. This is the
+ * single place prototype data lives; later phases replace these constants with
+ * data from Excel imports / AI generation while keeping the same model shapes.
  */
+import {
+  ActivatePlusViewModel,
+  CompanyProfile,
+  SuggestedPost,
+  TrustInsight,
+} from './activate-plus.models';
 
-export interface TrustInsight {
-  id: string;
-  title: string;
-  /** Company score, 0–100. */
-  companyScore: number;
-  /** Sector/benchmark score, 0–100. */
-  benchmarkScore: number;
-  /** Supporting comparison line. */
-  comparison: string;
-  /** Accent colour for the score bar. */
-  color: string;
-}
+/** Company/brand context — defined once and reused across previews. */
+export const ACTIVATE_PLUS_COMPANY: CompanyProfile = {
+  name: 'Acme Corp',
+  certification: 'Certified · 2026',
+  badgeLabel: 'Great Place To Work',
+};
 
-export interface SuggestedPost {
-  id: string;
-  /** Label shown in the suggestion list. */
-  title: string;
-  /** Indicator colour in the suggestion list. */
-  color: string;
-
-  // ----- Social preview card -----
-  companyName: string;
-  certification: string;
-  /** Pre-formatted headline score, e.g. "84%". */
-  score: string;
-  statement: string;
-  badgeLabel: string;
-
-  // ----- Generated post -----
-  postText: string;
-  hashtags: string[];
-}
-
-export const TRUST_INSIGHTS: TrustInsight[] = [
+export const ACTIVATE_PLUS_INSIGHTS: TrustInsight[] = [
   {
     id: 'psych-safety',
     title: 'Psychological Safety',
     companyScore: 84,
     benchmarkScore: 72,
-    comparison: '+12pp above sector average',
+    comparisonText: '+12pp above sector average',
     color: '#17926a',
   },
   {
@@ -53,7 +32,7 @@ export const TRUST_INSIGHTS: TrustInsight[] = [
     title: 'Leadership Trust',
     companyScore: 78,
     benchmarkScore: 69,
-    comparison: '+9pp above sector average',
+    comparisonText: '+9pp above sector average',
     color: '#ff1628',
   },
   {
@@ -61,52 +40,72 @@ export const TRUST_INSIGHTS: TrustInsight[] = [
     title: 'Pride in the Organisation',
     companyScore: 91,
     benchmarkScore: 80,
-    comparison: '+11pp above sector average',
+    comparisonText: '+11pp above sector average',
     color: '#f5a524',
   },
 ];
 
-export const SUGGESTED_POSTS: SuggestedPost[] = [
+export const ACTIVATE_PLUS_SUGGESTIONS: SuggestedPost[] = [
   {
     id: 'psych-safety',
     title: 'Celebrate your Psychological Safety score',
-    color: '#17926a',
-    companyName: 'Acme Corp',
-    certification: 'Certified · 2026',
-    score: '84%',
-    statement: '84% of our people say Acme Corp is a psychologically safe place to work.',
-    badgeLabel: 'Great Place To Work',
-    postText:
-      "We're proud that 84% of our team feel safe to speak up, share ideas and be themselves at " +
-      'work. Psychological safety is the foundation of everything we build together.',
-    hashtags: ['#GreatPlaceToWork', '#PsychologicalSafety', '#CompanyCulture'],
+    category: 'Culture',
+    insightId: 'psych-safety',
+    preview: {
+      score: '84%',
+      headline: '84% of our people say Acme Corp is a psychologically safe place to work.',
+      body:
+        "We're proud that 84% of our team feel safe to speak up, share ideas and be themselves " +
+        'at work. Psychological safety is the foundation of everything we build together.',
+      hashtags: ['#GreatPlaceToWork', '#PsychologicalSafety', '#CompanyCulture'],
+    },
   },
   {
     id: 'leadership-trust',
     title: 'Highlight your leadership trust gains',
-    color: '#ff1628',
-    companyName: 'Acme Corp',
-    certification: 'Certified · 2026',
-    score: '78%',
-    statement: '78% of our people trust the people they work for at Acme Corp.',
-    badgeLabel: 'Great Place To Work',
-    postText:
-      'Trust starts at the top. 78% of our team trust our leadership — 9 points above our sector ' +
-      'average. Thank you to every leader who shows up with honesty and care.',
-    hashtags: ['#GreatPlaceToWork', '#Leadership', '#EmployerBranding'],
+    category: 'Leadership',
+    insightId: 'leadership-trust',
+    preview: {
+      score: '78%',
+      headline: '78% of our people trust the people they work for at Acme Corp.',
+      body:
+        'Trust starts at the top. 78% of our team trust our leadership — 9 points above our ' +
+        'sector average. Thank you to every leader who shows up with honesty and care.',
+      hashtags: ['#GreatPlaceToWork', '#Leadership', '#EmployerBranding'],
+    },
   },
   {
     id: 'pride',
     title: 'Share your pride milestone',
-    color: '#f5a524',
-    companyName: 'Acme Corp',
-    certification: 'Certified · 2026',
-    score: '91%',
-    statement: '91% of our people are proud to tell others they work at Acme Corp.',
-    badgeLabel: 'Great Place To Work',
-    postText:
-      '91% of our team are proud to say they work here. That pride is earned every day by the ' +
-      "people who make Acme Corp what it is — and we couldn't be prouder of them right back.",
-    hashtags: ['#GreatPlaceToWork', '#ProudToWorkHere', '#WorkplaceCulture'],
+    category: 'Recognition',
+    insightId: 'pride',
+    preview: {
+      score: '91%',
+      headline: '91% of our people are proud to tell others they work at Acme Corp.',
+      body:
+        '91% of our team are proud to say they work here. That pride is earned every day by the ' +
+        "people who make Acme Corp what it is — and we couldn't be prouder of them right back.",
+      hashtags: ['#GreatPlaceToWork', '#ProudToWorkHere', '#WorkplaceCulture'],
+    },
   },
 ];
+
+/**
+ * Assemble the page view model for a given selected suggestion. Pure function —
+ * no side effects — so it can later be fed by imported/generated data instead of
+ * these constants.
+ */
+export function createActivatePlusViewModel(
+  selectedSuggestionId: string = ACTIVATE_PLUS_SUGGESTIONS[0].id,
+): ActivatePlusViewModel {
+  const selectedSuggestion =
+    ACTIVATE_PLUS_SUGGESTIONS.find((s) => s.id === selectedSuggestionId) ??
+    ACTIVATE_PLUS_SUGGESTIONS[0];
+
+  return {
+    company: ACTIVATE_PLUS_COMPANY,
+    insights: ACTIVATE_PLUS_INSIGHTS,
+    suggestions: ACTIVATE_PLUS_SUGGESTIONS,
+    selectedSuggestion,
+  };
+}

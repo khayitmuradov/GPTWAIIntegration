@@ -1,25 +1,29 @@
 <div class="trust-index">
   <h2 class="trust-index__heading">Trust Index highlights</h2>
 
-  @for (insight of insights; track insight.id) {
+  @for (insight of insights(); track insight.id) {
     <app-insight-card
       [title]="insight.title"
       [companyScore]="insight.companyScore"
       [benchmarkScore]="insight.benchmarkScore"
-      [comparison]="insight.comparison"
+      [comparison]="insight.comparisonText"
       [color]="insight.color"
     />
   }
 
   <app-suggested-posts-section>
-    @for (post of suggestions; track post.id) {
+    @for (post of suggestions(); track post.id) {
       <button
         type="button"
         class="suggestion-btn"
         [attr.aria-pressed]="isSelected(post.id)"
         (click)="select(post.id)"
       >
-        <app-suggestion-item [title]="post.title" [color]="post.color" [selected]="isSelected(post.id)" />
+        <app-suggestion-item
+          [title]="post.title"
+          [color]="colorFor(post.insightId)"
+          [selected]="isSelected(post.id)"
+        />
       </button>
     }
   </app-suggested-posts-section>

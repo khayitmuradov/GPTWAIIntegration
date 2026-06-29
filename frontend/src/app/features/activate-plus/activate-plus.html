@@ -2,10 +2,15 @@
   <app-activate-plus-header />
 
   <div class="activate-plus__body">
-    <!-- Left: Trust Index highlights + selectable suggestions (owns the selection). -->
-    <app-trust-index-panel #trust />
+    <!-- Left: Trust Index highlights + selectable suggestions. -->
+    <app-trust-index-panel
+      [insights]="vm().insights"
+      [suggestions]="vm().suggestions"
+      [selectedId]="vm().selectedSuggestion.id"
+      (selectSuggestion)="select($event)"
+    />
 
-    <!-- Right: preview driven by the panel's currently selected suggestion. -->
-    <app-post-preview-panel [post]="trust.selectedPost()" />
+    <!-- Right: preview of the selected suggestion. -->
+    <app-post-preview-panel [company]="vm().company" [preview]="vm().selectedSuggestion.preview" />
   </div>
 </div>

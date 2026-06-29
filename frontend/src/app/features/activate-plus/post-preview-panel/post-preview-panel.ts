@@ -2,11 +2,11 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { SocialPreviewCard } from '../social-preview-card/social-preview-card';
 import { GeneratedPostContent } from '../generated-post-content/generated-post-content';
 import { PreviewActions } from '../preview-actions/preview-actions';
-import { SuggestedPost } from '../activate-plus.data';
+import { CompanyProfile, GeneratedPreview } from '../activate-plus.models';
 
 /**
- * Right-column panel. Stateless/presentational — renders the preview for the
- * `post` it is given (the page passes the currently selected suggestion).
+ * Right-column presentational container. Renders the preview for the company +
+ * generated content it is given. Holds no data of its own.
  */
 @Component({
   selector: 'app-post-preview-panel',
@@ -16,6 +16,8 @@ import { SuggestedPost } from '../activate-plus.data';
   styleUrl: './post-preview-panel.scss',
 })
 export class PostPreviewPanel {
-  /** The suggestion to preview. */
-  readonly post = input.required<SuggestedPost>();
+  /** Company/brand context for the preview. */
+  readonly company = input.required<CompanyProfile>();
+  /** Generated content to preview. */
+  readonly preview = input.required<GeneratedPreview>();
 }

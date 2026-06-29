@@ -2,14 +2,14 @@
   <h2 class="post-preview__heading">Post preview</h2>
 
   <app-social-preview-card
-    [companyName]="post().companyName"
-    [certification]="post().certification"
-    [score]="post().score"
-    [statement]="post().statement"
-    [badgeLabel]="post().badgeLabel"
+    [companyName]="company().name"
+    [certification]="company().certification"
+    [score]="preview().score"
+    [statement]="preview().headline"
+    [badgeLabel]="company().badgeLabel"
   />
 
-  <app-generated-post-content [text]="post().postText" [hashtags]="post().hashtags" />
+  <app-generated-post-content [text]="preview().body" [hashtags]="preview().hashtags" />
 
   <app-preview-actions statusLabel="Pending Approval" />
 </div>
