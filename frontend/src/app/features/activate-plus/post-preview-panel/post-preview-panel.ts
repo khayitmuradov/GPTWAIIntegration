@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { SocialPreviewCard } from '../social-preview-card/social-preview-card';
 import { GeneratedPostContent } from '../generated-post-content/generated-post-content';
 import { PreviewActions } from '../preview-actions/preview-actions';
@@ -20,4 +20,6 @@ export class PostPreviewPanel {
   readonly company = input.required<CompanyProfile>();
   /** Generated content to preview. */
   readonly preview = input.required<GeneratedPreview>();
+  /** Bubbles the "Create Content" click up to the page (which seeds + navigates). */
+  readonly create = output<void>();
 }

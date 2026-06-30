@@ -5,8 +5,8 @@
     <app-button variant="secondary" [disabled]="true">
       <app-icon name="edit" [size]="16" /> Edit
     </app-button>
-    <app-button variant="primary" [disabled]="true">
-      <app-icon name="check" [size]="16" /> Send for Approval
+    <app-button variant="primary" (click)="create.emit()">
+      <app-icon name="sparkles" [size]="16" /> Create Content
     </app-button>
   </div>
 </div>

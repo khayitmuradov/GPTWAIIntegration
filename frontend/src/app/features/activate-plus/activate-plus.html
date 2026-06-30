@@ -11,6 +11,10 @@
     />
 
     <!-- Right: preview of the selected suggestion. -->
-    <app-post-preview-panel [company]="vm().company" [preview]="vm().selectedSuggestion.preview" />
+    <app-post-preview-panel
+      [company]="vm().company"
+      [preview]="vm().selectedSuggestion.preview"
+      (create)="createContent()"
+    />
   </div>
 </div>

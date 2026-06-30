@@ -1,11 +1,11 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { Badge } from '../../../shared/ui/badge/badge';
 import { Button } from '../../../shared/ui/button/button';
 import { Icon } from '../../../shared/ui/icon/icon';
 
 /**
- * Action bar placeholder: a status badge plus Edit / Send-for-Approval buttons.
- * Phase 2.2 — buttons are disabled (visual only); no click handling or events.
+ * Action bar: a status badge, a (still-placeholder) Edit button, and a working
+ * "Create Content" button that hands the selected suggestion off to Create Post.
  */
 @Component({
   selector: 'app-preview-actions',
@@ -17,4 +17,6 @@ import { Icon } from '../../../shared/ui/icon/icon';
 export class PreviewActions {
   /** Status badge label. */
   readonly statusLabel = input<string>('Pending Approval');
+  /** Emitted when the user clicks "Create Content"; bubbles up to launch Create Post. */
+  readonly create = output<void>();
 }
