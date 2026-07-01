@@ -13,6 +13,11 @@
     <p class="social__score">{{ score() }}</p>
     <p class="social__statement">{{ statement() }}</p>
 
-    <span class="social__badge">{{ badgeLabel() }}</span>
+    <footer class="social__foot">
+      <span class="social__badge">{{ badgeLabel() }}</span>
+      @if (benchmarkLabel()) {
+        <span class="social__benchmark">Benchmarked vs {{ benchmarkLabel() }}</span>
+      }
+    </footer>
   </div>
 </app-card>

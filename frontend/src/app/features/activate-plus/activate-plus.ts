@@ -8,11 +8,19 @@ import {
   WorkbookSelection,
 } from './import-data-panel/import-data-panel';
 import { ActivatePlusViewModel, SuggestedPost, TrustInsight } from './activate-plus.models';
-import { ACTIVATE_PLUS_SUGGESTIONS, createActivatePlusViewModel } from './activate-plus.data';
+import {
+  ACTIVATE_PLUS_COMPANY,
+  ACTIVATE_PLUS_SUGGESTIONS,
+  createActivatePlusViewModel,
+} from './activate-plus.data';
 import { buildActivatePlusBrief } from './activate-plus.brief';
+import { buildCompanyProfile } from './activate-plus.company';
 import { buildSuggestedPosts } from './suggestions/suggested-post-builder';
 import { ActivatePlusImportService } from './import/activate-plus-import.service';
 import { calculateTrustInsights } from './calculation/activate-plus-calculator';
+import { buildBenchmarkInsights } from './benchmark/benchmark-insight-builder';
+import { resolveBenchmarkColumn } from './calculation/benchmark-resolver';
+import { formatBenchmarkLabel } from './benchmark/benchmark-label';
 import { WorkbookValidationError } from './import/workbook-validation';
 import {
   ParsedBenchmarkWorkbook,
@@ -22,6 +30,15 @@ import { WorkspaceStore } from '../../core/services/workspace-store';
 import { ToastService } from '../../core/services/toast.service';
 import { Button } from '../../shared/ui/button/button';
 import { Icon } from '../../shared/ui/icon/icon';
+
+/**
+ * Prototype mode (Phase 8.1): feed the Trust Insight cards from BENCHMARK
+ * percentages (buildBenchmarkInsights) instead of the calculated company scores
+ * (calculateTrustInsights), because the demo company scores ~58%. Flip to
+ * `false` for the production switch back to real company scores — the Trust
+ * Index calculator stays fully wired below and is used when this is false.
+ */
+const PROTOTYPE_MODE = true;
 
 /**
  * Activate+ — turns Trust Index results into employer-branding content.
@@ -52,7 +69,11 @@ export class ActivatePlus {
   protected readonly benchmarkFile = signal<File | null>(null);
   /** True while parsing/validating. */
   protected readonly parsing = signal(false);
-  /** Parsed workbook objects, exposed for later phases (NOT yet used by the cards). */
+  /**
+   * Parsed workbook objects. Both are kept available: the benchmark feeds the
+   * cards in prototype mode, and the Trust Index workbook provides the Focus Area
+   * grouping now and the calculated company scores for the future production switch.
+   */
   protected readonly trustIndexWorkbook = signal<ParsedTrustIndexWorkbook | null>(null);
   protected readonly benchmarkWorkbook = signal<ParsedBenchmarkWorkbook | null>(null);
   /** Both workbooks parsed successfully. */
@@ -61,33 +82,50 @@ export class ActivatePlus {
   );
 
   /**
-   * Trust Insights calculated from imported workbooks, or null when none have
-   * been imported (or calculation produced nothing / failed). Computed once at
-   * import time — kept here so the `vm` computed stays pure (no side effects).
+   * Trust Insights that feed the cards, or null when nothing has been imported
+   * (→ placeholder). Source depends on PROTOTYPE_MODE: benchmark percentages in
+   * prototype mode, calculated company scores otherwise. Set once at import time
+   * so the `vm` computed stays pure (no side effects).
    */
-  protected readonly calculatedInsights = signal<TrustInsight[] | null>(null);
+  protected readonly displayInsights = signal<TrustInsight[] | null>(null);
 
   /**
-   * Suggested posts generated from the calculated insights, or null when none
-   * exist (→ placeholder). Pure derivation — safe inside a computed (no side
-   * effects). Non-null only when calculatedInsights is non-empty.
+   * Suggested posts generated from the display insights, or null when none exist
+   * (→ placeholder). Pure derivation — safe inside a computed (no side effects).
+   * Non-null only when displayInsights is non-empty.
    */
   protected readonly generatedSuggestions = computed<SuggestedPost[] | null>(() => {
-    const insights = this.calculatedInsights();
-    return insights ? buildSuggestedPosts(insights) : null;
+    const insights = this.displayInsights();
+    return insights
+      ? buildSuggestedPosts(insights, this.trustIndexWorkbook(), this.benchmarkWorkbook())
+      : null;
+  });
+
+  /** Company profile from the imported workbook, or null → placeholder. Pure. */
+  protected readonly companyProfile = computed(() => {
+    const trust = this.trustIndexWorkbook();
+    return trust ? buildCompanyProfile(trust.client, ACTIVATE_PLUS_COMPANY) : null;
+  });
+
+  /** User-facing benchmark name for the preview card ('' → hidden in placeholder mode). */
+  protected readonly benchmarkLabel = computed(() => {
+    const bench = this.benchmarkWorkbook();
+    if (!bench) return '';
+    return formatBenchmarkLabel(resolveBenchmarkColumn(bench, {})?.label) ?? '';
   });
 
   /**
    * Single view model the template binds to. Recomputes when the selection, the
-   * calculated insights, or the generated suggestions change. Falls back to the
-   * placeholder insights AND placeholder suggestions (the function's defaults)
-   * whenever no imported data is available.
+   * display insights, the generated suggestions, or the company change. Falls
+   * back to the placeholder insights, suggestions AND company (the function's
+   * defaults) whenever no imported data is available.
    */
   protected readonly vm = computed<ActivatePlusViewModel>(() =>
     createActivatePlusViewModel(
       this.selectedId(),
-      this.calculatedInsights() ?? undefined,
+      this.displayInsights() ?? undefined,
       this.generatedSuggestions() ?? undefined,
+      this.companyProfile() ?? undefined,
     ),
   );
 
@@ -116,10 +154,10 @@ export class ActivatePlus {
     } else {
       this.benchmarkFile.set(selection.file);
     }
-    // A file changed → any previously parsed/calculated result is stale.
+    // A file changed → any previously parsed/derived result is stale.
     this.trustIndexWorkbook.set(null);
     this.benchmarkWorkbook.set(null);
-    this.calculatedInsights.set(null); // revert the cards to placeholder data
+    this.displayInsights.set(null); // revert the cards to placeholder data
   }
 
   private isXlsx(file: File): boolean {
@@ -127,10 +165,10 @@ export class ActivatePlus {
   }
 
   /**
-   * Read + structurally validate both selected workbooks, then calculate Trust
-   * Insights from them and feed those into the view model. No persistence, no
-   * backend. If parsing or calculation fails, the page falls back to placeholder
-   * data and stays fully usable.
+   * Read + structurally validate both selected workbooks, then build the display
+   * Trust Insights from them and feed those into the view model. No persistence,
+   * no backend. If parsing or insight-building fails, the page falls back to
+   * placeholder data and stays fully usable.
    */
   protected async importWorkbooks(): Promise<void> {
     const trustIndex = this.trustIndexFile();
@@ -145,11 +183,11 @@ export class ActivatePlus {
       ]);
       this.trustIndexWorkbook.set(trustIndexWorkbook);
       this.benchmarkWorkbook.set(benchmarkWorkbook);
-      this.applyCalculatedInsights(trustIndexWorkbook, benchmarkWorkbook);
+      this.applyInsights(trustIndexWorkbook, benchmarkWorkbook);
     } catch (error) {
       this.trustIndexWorkbook.set(null);
       this.benchmarkWorkbook.set(null);
-      this.calculatedInsights.set(null);
+      this.displayInsights.set(null);
       const message =
         error instanceof WorkbookValidationError
           ? error.message
@@ -161,34 +199,40 @@ export class ActivatePlus {
   }
 
   /**
-   * Calculate Trust Insights from the parsed workbooks and apply them to the
-   * view model (via the calculatedInsights signal). On an empty result or an
-   * unexpected calculation error, falls back to placeholder data and notifies.
+   * Build the display Trust Insights from the parsed workbooks and apply them to
+   * the view model (via the displayInsights signal). In PROTOTYPE_MODE the cards
+   * are populated from benchmark percentages (buildBenchmarkInsights); otherwise
+   * from the calculated company scores (calculateTrustInsights). On an empty
+   * result or unexpected error, falls back to placeholder data and notifies. The
+   * Trust Index workbook is still parsed + kept, and the calculator is still
+   * available for the production switch.
    */
-  private applyCalculatedInsights(
+  private applyInsights(
     trustIndex: ParsedTrustIndexWorkbook,
     benchmark: ParsedBenchmarkWorkbook,
   ): void {
     try {
-      const insights = calculateTrustInsights(trustIndex, benchmark);
+      const insights = PROTOTYPE_MODE
+        ? buildBenchmarkInsights(trustIndex, benchmark)
+        : calculateTrustInsights(trustIndex, benchmark);
       if (insights.length === 0) {
-        this.calculatedInsights.set(null);
+        this.displayInsights.set(null);
         this.toast.info(
           'Workbooks imported',
           'No Trust Insights could be derived from these files — showing sample data.',
         );
         return;
       }
-      this.calculatedInsights.set(insights);
+      this.displayInsights.set(insights);
       this.toast.success(
         'Workbooks imported',
         `Loaded ${insights.length} Trust Insight${insights.length === 1 ? '' : 's'} from your data.`,
       );
     } catch {
-      this.calculatedInsights.set(null);
+      this.displayInsights.set(null);
       this.toast.error(
-        'Calculation failed',
-        'We imported the files but couldn’t derive Trust Insights — showing sample data.',
+        'Import processing failed',
+        'We imported the files but couldn’t build Trust Insights — showing sample data.',
       );
     }
   }
@@ -205,7 +249,15 @@ export class ActivatePlus {
     // Resolve the Trust Insight this suggestion celebrates (fall back to the first).
     const insight =
       insights.find((i) => i.id === selectedSuggestion.insightId) ?? insights[0];
-    const prompt = buildActivatePlusBrief(company, insight, selectedSuggestion);
+    // Pass the imported workbooks so the builder can enrich the brief; it falls
+    // back to the base brief when they are null (no import yet).
+    const prompt = buildActivatePlusBrief(
+      company,
+      insight,
+      selectedSuggestion,
+      this.trustIndexWorkbook(),
+      this.benchmarkWorkbook(),
+    );
     this.store.loadFromActivatePlus({ prompt, contentType: 'text' });
     this.router.navigate(['/create-post']);
   }

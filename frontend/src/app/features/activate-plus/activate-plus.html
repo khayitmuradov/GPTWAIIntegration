@@ -38,6 +38,7 @@
     <app-post-preview-panel
       [company]="vm().company"
       [preview]="vm().selectedSuggestion.preview"
+      [benchmarkLabel]="benchmarkLabel()"
       (create)="createContent()"
     />
   </div>

@@ -24,6 +24,8 @@ export class SocialPreviewCard {
   readonly statement = input.required<string>();
   /** Text for the badge placeholder. */
   readonly badgeLabel = input<string>('Great Place To Work');
+  /** Benchmark name this result is measured against (optional). */
+  readonly benchmarkLabel = input<string>('');
 
   /** First letter of the company name, for the avatar placeholder. */
   protected readonly initial = computed(() => (this.companyName().trim()[0] ?? '').toUpperCase());

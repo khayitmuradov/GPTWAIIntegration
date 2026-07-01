@@ -70,10 +70,17 @@
   max-width: 32ch;
 }
 
-// GPTW badge placeholder, pushed to the bottom-left of the "image".
-.social__badge {
-  align-self: flex-start;
+// Badge + benchmark line, pushed to the bottom of the "image".
+.social__foot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: $space-2;
   margin-top: auto;
+}
+
+// GPTW badge placeholder.
+.social__badge {
   padding: $space-2 $space-3;
   font-size: 0.7rem;
   font-weight: 800;
@@ -81,4 +88,10 @@
   letter-spacing: 0.06em;
   color: #fff;
   background: var(--accent);
+}
+
+.social__benchmark {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
 }

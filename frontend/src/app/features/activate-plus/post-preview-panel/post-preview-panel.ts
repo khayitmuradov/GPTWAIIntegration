@@ -20,6 +20,8 @@ export class PostPreviewPanel {
   readonly company = input.required<CompanyProfile>();
   /** Generated content to preview. */
   readonly preview = input.required<GeneratedPreview>();
+  /** Benchmark name shown on the social card (optional; empty in placeholder mode). */
+  readonly benchmarkLabel = input<string>('');
   /** Bubbles the "Create Content" click up to the page (which seeds + navigates). */
   readonly create = output<void>();
 }

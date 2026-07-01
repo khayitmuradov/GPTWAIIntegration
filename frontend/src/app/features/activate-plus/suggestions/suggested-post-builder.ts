@@ -1,15 +1,18 @@
 /**
  * Suggested-post builder. Pure TypeScript — no Angular, no services, no I/O, no
  * randomness, no AI. Maps each calculated Trust Insight to exactly one
- * SuggestedPost (the existing domain model) with a deterministic title and a
- * templated, non-AI preview derived from the insight's numbers.
+ * SuggestedPost (the existing domain model) with a deterministic title.
  *
- *   TrustInsight[] → SuggestedPost[]
+ *   TrustInsight[] (+ imported workbooks) → SuggestedPost[]
  *
- * The real marketing copy is still produced later by Create Post; this preview
- * is a deterministic placeholder so the page renders consistently after import.
+ * When the imported workbooks are supplied, the preview is generated from the
+ * strongest supporting evidence (reusing the brief context); otherwise it falls
+ * back to a simple templated preview. The real marketing copy is still produced
+ * later by Create Post.
  */
 import { GeneratedPreview, SuggestedPost, TrustInsight } from '../activate-plus.models';
+import { ParsedBenchmarkWorkbook, ParsedTrustIndexWorkbook } from '../import/workbook.models';
+import { BriefContext, buildBriefContext } from '../activate-plus.brief-context';
 
 interface TitleRule {
   readonly match: RegExp;
@@ -35,16 +38,20 @@ const TITLE_RULES: readonly TitleRule[] = [
 
 /**
  * Build one SuggestedPost per Trust Insight. The suggestion's `id` and
- * `insightId` are the insight's id, so the suggestion links back to its insight
- * (indicator colour + Create Content brief resolve to the right insight).
+ * `insightId` are the insight's id, so the suggestion links back to its insight.
+ * When the workbooks are supplied, the preview uses the strongest evidence.
  */
-export function buildSuggestedPosts(insights: TrustInsight[]): SuggestedPost[] {
+export function buildSuggestedPosts(
+  insights: TrustInsight[],
+  trustIndex?: ParsedTrustIndexWorkbook | null,
+  benchmark?: ParsedBenchmarkWorkbook | null,
+): SuggestedPost[] {
   return insights.map((insight) => ({
     id: insight.id,
     title: titleFor(insight.title),
     category: insight.title,
     insightId: insight.id,
-    preview: buildPreview(insight),
+    preview: buildPreview(insight, trustIndex, benchmark),
   }));
 }
 
@@ -54,17 +61,47 @@ function titleFor(insightTitle: string): string {
   return rule ? rule.title(insightTitle) : `Celebrate your ${insightTitle}`;
 }
 
-/** Templated, non-AI preview built from the insight's own numbers. */
-function buildPreview(insight: TrustInsight): GeneratedPreview {
+/** Evidence-based preview when workbooks are available, else a basic template. */
+function buildPreview(
+  insight: TrustInsight,
+  trustIndex?: ParsedTrustIndexWorkbook | null,
+  benchmark?: ParsedBenchmarkWorkbook | null,
+): GeneratedPreview {
+  const context = trustIndex && benchmark ? buildBriefContext(insight, trustIndex, benchmark) : null;
+  return context && context.strengths.length > 0
+    ? buildEvidencePreview(insight, context)
+    : buildBasicPreview(insight);
+}
+
+/** Deterministic preview led by the single strongest statement. */
+function buildEvidencePreview(insight: TrustInsight, context: BriefContext): GeneratedPreview {
+  const top = context.strengths[0];
+  const highlights = context.strengths.slice(0, 2).map((e) => `“${stripPeriod(e.text)}”`);
+  return {
+    score: `${Math.round(top.score)}%`,
+    headline: `of employees agree: “${stripPeriod(top.text)}”`,
+    body:
+      `Our ${insight.title} results are a genuine strength — employees are especially positive that ` +
+      `${joinClauses(highlights)}. Authentic, survey-backed proof worth celebrating and sharing.`,
+    hashtags: hashtagsFor(insight.title),
+  };
+}
+
+/** Templated fallback preview (no workbook evidence available). */
+function buildBasicPreview(insight: TrustInsight): GeneratedPreview {
   const score = `${insight.companyScore}%`;
   return {
     score,
     headline: `${score} favourable on ${insight.title}.`,
     body:
-      `Our people rated ${insight.title} at ${score} favourable — ${insight.comparisonText}. ` +
-      `A result worth celebrating and sharing with our community.`,
-    hashtags: ['#GreatPlaceToWork', `#${toHashtag(insight.title)}`, '#EmployerBranding'],
+      `Our ${insight.title} results are worth celebrating — ${score} favourable across our people. ` +
+      `A genuine strength worth sharing with our community.`,
+    hashtags: hashtagsFor(insight.title),
   };
+}
+
+function hashtagsFor(title: string): string[] {
+  return ['#GreatPlaceToWork', `#${toHashtag(title)}`, '#EmployerBranding'];
 }
 
 /** PascalCase, alphanumeric-only hashtag token (e.g. "Psychological Safety" → "PsychologicalSafety"). */
@@ -76,4 +113,16 @@ function toHashtag(title: string): string {
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join('');
   return token || 'Workplace';
+}
+
+/** Remove a trailing period/whitespace from a statement. */
+function stripPeriod(text: string): string {
+  return text.replace(/[.\s]+$/, '');
+}
+
+/** Oxford-style join: [a] → "a"; [a,b] → "a and b"; [a,b,c] → "a, b and c". */
+function joinClauses(items: string[]): string {
+  if (items.length === 0) return '';
+  if (items.length === 1) return items[0];
+  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 }
