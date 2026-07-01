@@ -4,20 +4,16 @@
  * evidence woven into the Create Post brief (top strengths / bottom
  * opportunities, respondent count, benchmark label).
  *
- * It reuses the existing statement mapping + benchmark resolution (nothing is
- * re-parsed or re-implemented). Per-statement scores are read from the SAME
- * source as the displayed insight — benchmark percentages in prototype mode —
- * so the strengths/opportunities are internally consistent with the composite
- * score shown on the card and in the brief.
+ * It reuses the existing statement mapping + score builder (nothing is re-parsed
+ * or re-implemented). Per-statement scores are the company's CLIENT % favourable
+ * — the same client scores shown on the dimension cards — so the
+ * strengths/opportunities reflect what employees actually said, not the benchmark.
  */
 import { ParsedBenchmarkWorkbook, ParsedTrustIndexWorkbook } from './import/workbook.models';
 import { TrustInsight } from './activate-plus.models';
 import { buildTextToSurveyNumber, normalizeStatementText } from './calculation/trust-index-calculator';
-import {
-  BenchmarkColumnSelector,
-  buildBenchmarkBySurveyOrder,
-  resolveBenchmarkColumn,
-} from './calculation/benchmark-resolver';
+import { buildStatementScores } from './calculation/statement-score-builder';
+import { BenchmarkColumnSelector, resolveBenchmarkColumn } from './calculation/benchmark-resolver';
 
 /** One statement with its score, used for strengths/opportunities. */
 export interface StatementEvidence {
@@ -65,17 +61,22 @@ export function buildBriefContext(
 
   const textToSurveyNumber = buildTextToSurveyNumber(trustIndex);
   const column = resolveBenchmarkColumn(benchmark, options.benchmark ?? {});
-  const scoreBySurveyNumber = column
-    ? buildBenchmarkBySurveyOrder(benchmark, column.index)
-    : new Map<number, number>();
+  // Company CLIENT % favourable per statement (reuses buildStatementScores) — so
+  // the evidence is the company's own result, not the sector benchmark.
+  const clientBySurveyNumber = new Map(
+    buildStatementScores(trustIndex, benchmark, { benchmark: options.benchmark }).map((s) => [
+      s.stmtNum,
+      s.clientPct,
+    ]),
+  );
 
-  // Resolve each Focus Area statement → survey number → score (keep readable text).
+  // Resolve each Focus Area statement → survey number → client score (keep readable text).
   const evidence: StatementEvidence[] = [];
   const seen = new Set<number>();
   for (const text of focusArea.statementTexts) {
     const surveyNumber = textToSurveyNumber.get(normalizeStatementText(text));
     if (surveyNumber === undefined || seen.has(surveyNumber)) continue;
-    const score = scoreBySurveyNumber.get(surveyNumber);
+    const score = clientBySurveyNumber.get(surveyNumber);
     if (score === undefined) continue;
     seen.add(surveyNumber);
     evidence.push({ surveyNumber, text: text.trim(), score });

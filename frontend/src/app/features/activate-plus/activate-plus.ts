@@ -36,13 +36,15 @@ import { Button } from '../../shared/ui/button/button';
 import { Icon } from '../../shared/ui/icon/icon';
 
 /**
- * Prototype mode (Phase 8.1): feed the Trust Insight cards from BENCHMARK
- * percentages (buildBenchmarkInsights) instead of the calculated company scores
- * (buildStatementScores → buildDimensionSummaries), because the demo company
- * scores ~58%. Flip to `false` for the production switch back to real company
- * scores — the statement-score → dimension-summary flow stays wired below.
+ * Dimension-card source. When false (Phase 11.1), the cards show the client's
+ * real Trust Index scores + benchmark (buildStatementScores →
+ * buildDimensionSummaries): companyScore = client %, benchmarkScore = benchmark
+ * (drawn as the score-bar marker), comparison = delta vs benchmark. When true it
+ * falls back to the old prototype behaviour that displayed the benchmark % as the
+ * headline number (buildBenchmarkInsights). Kept as a toggle; no calculations
+ * differ between the two — only which existing builder feeds the cards.
  */
-const PROTOTYPE_MODE = true;
+const PROTOTYPE_MODE = false;
 
 /**
  * Activate+ — turns Trust Index results into employer-branding content.
@@ -100,7 +102,9 @@ export class ActivatePlus {
    */
   protected readonly generatedSuggestions = computed<SuggestedPost[] | null>(() => {
     const highlights = this.statementHighlights();
-    return highlights ? buildStatementSuggestedPosts(highlights) : null;
+    return highlights
+      ? buildStatementSuggestedPosts(highlights, this.companyProfile(), this.benchmarkLabel())
+      : null;
   });
 
   /** Company profile from the imported workbook, or null → placeholder. Pure. */

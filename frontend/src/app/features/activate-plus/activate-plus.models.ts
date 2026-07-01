@@ -30,6 +30,11 @@ export interface TrustInsight {
   comparisonText: string;
   /** Accent colour used by the score bar + suggestion indicator. */
   color: string;
+  /**
+   * Highest client-scoring statement within this dimension (the "top
+   * achievement"). Reuses StatementScore; undefined for placeholder insights.
+   */
+  topStatement?: StatementScore;
 }
 
 /** The generated content shown in the preview (the AI-authored parts of a post). */

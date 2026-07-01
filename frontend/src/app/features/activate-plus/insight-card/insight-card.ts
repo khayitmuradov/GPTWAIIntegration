@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { Card } from '../../../shared/ui/card/card';
 import { ScoreBar } from '../score-bar/score-bar';
+import { StatementScore } from '../calculation/statement-score-builder';
 
 /**
  * A single Trust Index highlight: statement title, company score, supporting
@@ -24,4 +25,6 @@ export class InsightCard {
   readonly comparison = input<string>('');
   /** Accent colour for the score bar (optional). */
   readonly color = input<string>('');
+  /** Highest client-scoring statement in this dimension (optional). */
+  readonly topStatement = input<StatementScore | null>(null);
 }

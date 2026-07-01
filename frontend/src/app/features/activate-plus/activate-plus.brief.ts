@@ -88,8 +88,10 @@ function buildEnrichedBrief(
   const benchmarkName = formatBenchmarkLabel(context.benchmarkLabel);
 
   const lines: string[] = [
+    // Company name comes from the workbook; the badge is brand context. The
+    // certification year is placeholder-only, so it is deliberately left out.
     `Company:`,
-    `${company.name} — ${company.badgeLabel} (${company.certification})`,
+    `${company.name} — ${company.badgeLabel}`,
     ``,
     `Insight:`,
     insight.title,
@@ -145,22 +147,27 @@ function buildKeyMessage(context: BriefContext): string {
   return `Our people most strongly agree: ${joinClauses(quoted)}.`;
 }
 
-/** Task 4 — a short paragraph combining score, benchmark, and strongest evidence. */
+/**
+ * Context paragraph — the numbers/positioning, stated honestly. Delta-aware (it
+ * never claims a result is "above" the benchmark when it isn't) and it does NOT
+ * re-quote the strengths (the Key message already lists them).
+ */
 function buildContextParagraph(
   insight: TrustInsight,
   context: BriefContext,
   benchmarkName: string | null,
 ): string {
-  const benchPart = benchmarkName ? ` against the ${benchmarkName}` : ' against the sector benchmark';
-  const respondentPart =
-    context.respondentCount !== null ? `, drawn from ${context.respondentCount} employees surveyed` : '';
-  const topTwo = context.strengths.slice(0, 2).map((e) => quote(e.text));
-  const highlights = topTwo.length > 0 ? ` The clearest strengths come through in ${joinClauses(topTwo)}.` : '';
-  return (
-    `Employees rate ${insight.title} at ${insight.companyScore}% favourable — a strong result` +
-    `${benchPart}${respondentPart}.${highlights} These authentic, survey-backed results are ` +
-    `exactly the kind of story worth celebrating and sharing.`
-  );
+  const bench = benchmarkName ?? 'the sector benchmark';
+  const delta = insight.companyScore - insight.benchmarkScore;
+  const positioning =
+    delta > 0
+      ? `${delta}pp above ${bench} (${insight.benchmarkScore}%)`
+      : delta === 0
+        ? `level with ${bench} (${insight.benchmarkScore}%)`
+        : `measured against ${bench} at ${insight.benchmarkScore}%`;
+  const respondents =
+    context.respondentCount !== null ? `${context.respondentCount} employees surveyed` : 'the survey';
+  return `Across the ${insight.title} dimension, ${insight.companyScore}% of ${respondents} responded favourably — ${positioning}.`;
 }
 
 /** Single-quote a statement (single quotes avoid clashing with embedded double quotes). */

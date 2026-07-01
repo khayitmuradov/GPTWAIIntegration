@@ -1,6 +1,10 @@
 <app-card>
   <p class="insight__title">{{ title() }}</p>
   <p class="insight__score">{{ companyScore() }}%</p>
+  @if (topStatement(); as top) {
+    <p class="insight__top-label">Top achievement</p>
+    <p class="insight__top-statement">“{{ top.text }}”</p>
+  }
   @if (comparison()) {
     <p class="insight__comparison">{{ comparison() }}</p>
   }

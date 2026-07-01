@@ -8,7 +8,7 @@
  * The preview is built directly from each StatementScore; the source score is
  * carried on the post (reused, not duplicated) so downstream can use it.
  */
-import { GeneratedPreview, SuggestedPost } from '../activate-plus.models';
+import { CompanyProfile, GeneratedPreview, SuggestedPost } from '../activate-plus.models';
 import { StatementScore } from '../calculation/statement-score-builder';
 import { StatementHighlights } from '../calculation/statement-highlight-builder';
 
@@ -40,8 +40,15 @@ const TITLE_RULES: readonly TitleRule[] = [
 
 const FALLBACK = { title: 'Celebrate employee experience', category: 'Employee experience' };
 
-/** Build one SuggestedPost per strongest statement (deterministic; top 10). */
-export function buildStatementSuggestedPosts(highlights: StatementHighlights): SuggestedPost[] {
+/**
+ * Build one SuggestedPost per strongest statement (deterministic; top 10). The
+ * optional company + benchmark name enrich the preview copy.
+ */
+export function buildStatementSuggestedPosts(
+  highlights: StatementHighlights,
+  company: CompanyProfile | null = null,
+  benchmarkName = '',
+): SuggestedPost[] {
   return highlights.strongestStatements.slice(0, MAX_POSTS).map((statement) => {
     const { title, category } = titleFor(statement.text);
     const id = `stmt-${statement.stmtNum}`;
@@ -50,7 +57,7 @@ export function buildStatementSuggestedPosts(highlights: StatementHighlights): S
       title,
       category,
       insightId: id, // statement-driven posts have no dimension insight
-      preview: buildPreview(statement),
+      preview: buildStatementPreview(statement, company, benchmarkName),
       statement,
     };
   });
@@ -62,12 +69,46 @@ function titleFor(text: string): { title: string; category: string } {
   return rule ? { title: rule.title, category: rule.category } : FALLBACK;
 }
 
-/** Preview built straight from the StatementScore (client % + statement text). */
-function buildPreview(statement: StatementScore): GeneratedPreview {
+/**
+ * Richer, fully deterministic preview from the statement + company + benchmark.
+ * Headline leads with the specific claim; the body is an opening / supporting /
+ * closing paragraph (rendered via the card's pre-line wrapping). No AI.
+ */
+function buildStatementPreview(
+  statement: StatementScore,
+  company: CompanyProfile | null,
+  benchmarkName: string,
+): GeneratedPreview {
+  const { clientPct, benchmarkPct, delta } = statement;
+  const claim = stripPeriod(statement.text);
+  const companyName = company?.name?.trim() || 'our organisation';
+  const badge = company?.badgeLabel?.trim() || 'great place to work';
+  const benchName = benchmarkName.trim() || 'the sector benchmark';
+
+  const supporting =
+    delta > 0
+      ? `That's ${delta} percentage points above ${benchName} (${benchmarkPct}% favourable) — a genuine, survey-backed strength, not a slogan.`
+      : delta === 0
+        ? `That's right in line with ${benchName} (${benchmarkPct}% favourable) — a genuine, survey-backed result.`
+        : `Measured honestly against ${benchName} (${benchmarkPct}% favourable), it's real feedback straight from the people who work here.`;
+
+  const body = [
+    `At ${companyName}, ${clientPct}% of our people agree with a simple statement: “${claim}.”`,
+    supporting,
+    `This is what makes ${companyName} a ${badge} — and it starts with listening to the people who work here.`,
+  ].join('\n\n');
+
   return {
-    score: `${statement.clientPct}%`,
-    headline: 'of employees agree:',
-    body: statement.text,
+    score: `${clientPct}%`,
+    headline: `of our people agree: “${claim}”`,
+    body,
+    // Kept identical to before: the Create Content brief reads preview.hashtags,
+    // so leaving these unchanged keeps prompt generation byte-for-byte the same.
     hashtags: ['#GreatPlaceToWork', '#EmployerBrand'],
   };
+}
+
+/** Remove a trailing period/whitespace from a statement. */
+function stripPeriod(text: string): string {
+  return text.replace(/[.\s]+$/, '');
 }

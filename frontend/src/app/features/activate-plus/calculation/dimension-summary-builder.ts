@@ -64,10 +64,19 @@ export function buildDimensionSummaries(
           ? 'No sector benchmark available'
           : comparisonText(companyScore - benchmarkScore),
       color: COMPOSITE_COLORS[colorIndex++ % COMPOSITE_COLORS.length],
+      // Top achievement: the dimension's highest client-scoring statement,
+      // taken from the scores already matched above (no extra calculation).
+      topStatement: topByClientPct(matched),
     });
   }
 
   return insights;
+}
+
+/** The statement with the highest client %; ties keep the earliest (deterministic). */
+function topByClientPct(matched: StatementScore[]): StatementScore | undefined {
+  if (matched.length === 0) return undefined;
+  return matched.reduce((best, score) => (score.clientPct > best.clientPct ? score : best), matched[0]);
 }
 
 /** Format the company-vs-benchmark gap in percentage points. */
