@@ -1,18 +1,75 @@
 <div class="trust-index">
-  <h2 class="trust-index__heading">Trust Index highlights</h2>
+  <p class="trust-index__eyebrow">
+    Trust Index Results@if (companyName()) { · {{ companyName() }} }@if (respondentCount() !== null) {
+      · {{ respondentCount() }} respondents
+    }
+  </p>
 
-  @for (insight of insights(); track insight.id) {
-    <app-insight-card
-      [title]="insight.title"
-      [companyScore]="insight.companyScore"
-      [benchmarkScore]="insight.benchmarkScore"
-      [comparison]="insight.comparisonText"
-      [color]="insight.color"
-    />
+  <div class="seg" role="tablist" aria-label="Results view">
+    <button
+      type="button"
+      class="seg__btn"
+      role="tab"
+      [class.active]="tab() === 'dimensions'"
+      [attr.aria-selected]="tab() === 'dimensions'"
+      (click)="setTab('dimensions')"
+    >
+      Dimensions
+    </button>
+    <button
+      type="button"
+      class="seg__btn"
+      role="tab"
+      [class.active]="tab() === 'top'"
+      [attr.aria-selected]="tab() === 'top'"
+      (click)="setTab('top')"
+    >
+      Top statements
+    </button>
+    <button
+      type="button"
+      class="seg__btn"
+      role="tab"
+      [class.active]="tab() === 'gaps'"
+      [attr.aria-selected]="tab() === 'gaps'"
+      (click)="setTab('gaps')"
+    >
+      Gaps
+    </button>
+  </div>
+
+  @switch (tab()) {
+    @case ('dimensions') {
+      <div class="dim-grid">
+        @for (insight of dimensions(); track insight.id) {
+          <app-insight-card
+            [title]="insight.title"
+            [companyScore]="insight.companyScore"
+            [benchmarkScore]="insight.benchmarkScore"
+            [comparison]="insight.comparisonText"
+            [color]="insight.color"
+          />
+        }
+      </div>
+    }
+    @case ('top') {
+      @if (highlights(); as h) {
+        <app-statement-highlight-section title="" [statements]="h.strongestStatements" />
+      } @else {
+        <p class="trust-index__empty">Import your workbooks to see statement highlights.</p>
+      }
+    }
+    @case ('gaps') {
+      @if (highlights(); as h) {
+        <app-statement-highlight-section title="" [statements]="h.biggestOpportunities" />
+      } @else {
+        <p class="trust-index__empty">Import your workbooks to see statement highlights.</p>
+      }
+    }
   }
 
   <app-suggested-posts-section>
-    @for (post of suggestions(); track post.id) {
+    @for (post of suggestions(); track post.id; let i = $index) {
       <button
         type="button"
         class="suggestion-btn"
@@ -21,10 +78,14 @@
       >
         <app-suggestion-item
           [title]="post.title"
-          [color]="colorFor(post.insightId)"
+          [color]="suggestionColor(i)"
           [selected]="isSelected(post.id)"
         />
       </button>
     }
   </app-suggested-posts-section>
+
+  @if (sourceNote()) {
+    <p class="trust-index__source">{{ sourceNote() }}</p>
+  }
 </div>

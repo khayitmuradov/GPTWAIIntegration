@@ -7,6 +7,7 @@
  * Trust Index imports, benchmark imports, AI generation, or the database without
  * changing the components that consume them.
  */
+import { StatementScore } from './calculation/statement-score-builder';
 
 /** Company / brand context shared across every generated preview. */
 export interface CompanyProfile {
@@ -42,7 +43,7 @@ export interface GeneratedPreview {
   hashtags: string[];
 }
 
-/** One recommended story, derived from a Trust Insight. */
+/** One recommended story, derived from a Trust Insight or a single statement. */
 export interface SuggestedPost {
   id: string;
   /** Label shown in the suggestion list. */
@@ -53,6 +54,12 @@ export interface SuggestedPost {
   insightId: string;
   /** The generated content to preview when this suggestion is selected. */
   preview: GeneratedPreview;
+  /**
+   * The source statement score, when this post is statement-driven (Phase 10.5).
+   * Reuses StatementScore (stmtNum / text / clientPct / benchmarkPct / delta)
+   * rather than duplicating its fields. Undefined for placeholder posts.
+   */
+  statement?: StatementScore;
 }
 
 /** The single view model the Activate+ page binds to. */

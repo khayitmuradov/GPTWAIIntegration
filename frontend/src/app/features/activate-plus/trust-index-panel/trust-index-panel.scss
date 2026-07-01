@@ -1,4 +1,5 @@
 @use 'variables' as *;
+@use 'mixins' as *;
 
 :host {
   display: block;
@@ -10,10 +11,71 @@
   gap: $space-5;
 }
 
-.trust-index__heading {
-  font-size: 1.05rem;
+// "TRUST INDEX RESULTS · COMPANY · 199 RESPONDENTS"
+.trust-index__eyebrow {
+  margin: 0;
+  font-size: 0.78rem;
   font-weight: 700;
-  color: var(--text-primary);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+// Segmented tab control (Dimensions / Top statements / Gaps).
+.seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: $space-2;
+}
+
+.seg__btn {
+  padding: $space-2 $space-4;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background $dur $ease, border-color $dur $ease, color $dur $ease;
+
+  &:hover {
+    border-color: var(--border-strong);
+    color: var(--text-primary);
+  }
+
+  &.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+}
+
+// 2-column dimension card grid (stacks on small screens).
+.dim-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: $space-4;
+
+  @include down($bp-md) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.trust-index__empty {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+// Data provenance note (bottom of the panel).
+.trust-index__source {
+  margin: 0;
+  padding: $space-3 $space-4;
+  border-left: 3px solid var(--success, #17926a);
+  background: var(--bg-surface-2);
+  font-size: 0.76rem;
+  line-height: 1.5;
+  color: var(--text-muted);
 }
 
 // Reset wrapper that makes a suggestion row clickable without changing its look.

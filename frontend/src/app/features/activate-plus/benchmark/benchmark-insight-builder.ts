@@ -4,30 +4,20 @@
  *
  * For stakeholder demos the Trust Insight cards should show the BENCHMARK
  * percentages (a strong, desirable-looking dataset) rather than the demo
- * company's real ~58% scores. This builder produces TrustInsight[] whose
- * `companyScore` IS the benchmark value.
+ * company's real ~58% scores. This builder reuses the single statement-maths
+ * source (buildStatementScores → buildDimensionSummaries) and then presents each
+ * dimension's benchmark average as the headline score — it does NOT recompute
+ * any percentages itself.
  *
- *   ParsedTrustIndexWorkbook (FocusArea grouping) + ParsedBenchmarkWorkbook
- *     → TrustInsight[]   (companyScore = averaged benchmark %)
- *
- * It reuses the shared calculation helpers for grouping/lookup so the real
- * Trust Index calculator (Phase 7.3) is left completely untouched and remains
- * available for the eventual production switch. The Focus Area → statement
- * grouping lives in the Trust Index workbook, so both workbooks are required;
- * only benchmark values are ever used to produce the displayed score.
+ *   ParsedTrustIndexWorkbook + ParsedBenchmarkWorkbook
+ *     → TrustInsight[]   (companyScore = dimension benchmark average)
  */
 import { ParsedBenchmarkWorkbook, ParsedTrustIndexWorkbook } from '../import/workbook.models';
 import { TrustInsight } from '../activate-plus.models';
-import { average, buildTextToSurveyNumber, normalizeStatementText } from '../calculation/trust-index-calculator';
-import {
-  BenchmarkColumnSelector,
-  buildBenchmarkBySurveyOrder,
-  resolveBenchmarkColumn,
-} from '../calculation/benchmark-resolver';
+import { BenchmarkColumnSelector, resolveBenchmarkColumn } from '../calculation/benchmark-resolver';
+import { buildStatementScores } from '../calculation/statement-score-builder';
+import { buildDimensionSummaries } from '../calculation/dimension-summary-builder';
 import { formatBenchmarkLabel } from './benchmark-label';
-
-/** Deterministic accent palette (kept in sync with the calculator's, cycled by order). */
-const COMPOSITE_COLORS = ['#17926a', '#ff1628', '#f5a524', '#2f6fed', '#8b5cf6', '#0ea5e9'];
 
 /** Fallback benchmark label when the cohort column has no usable name. */
 const DEFAULT_COMPARISON = 'Sector Benchmark';
@@ -40,70 +30,28 @@ export interface BenchmarkInsightOptions {
 }
 
 /**
- * Build benchmark-driven Trust Insights, one per Focus Area. Each composite's
- * `companyScore` is the average of its statements' benchmark percentages — no
- * company-vs-benchmark difference is computed in prototype mode. Composites with
- * no benchmark data are skipped.
+ * Build benchmark-driven Trust Insights, one per Focus Area, from the shared
+ * dimension summaries. The dimension's benchmark average becomes the displayed
+ * `companyScore` (no company-vs-benchmark delta in prototype mode); the
+ * comparison text is a user-facing benchmark name.
  */
 export function buildBenchmarkInsights(
   trustIndex: ParsedTrustIndexWorkbook,
   benchmark: ParsedBenchmarkWorkbook,
   options: BenchmarkInsightOptions = {},
 ): TrustInsight[] {
-  const textToSurveyNumber = buildTextToSurveyNumber(trustIndex);
-  const column = resolveBenchmarkColumn(benchmark, options.benchmark ?? {});
-  const benchmarkBySurveyOrder = column
-    ? buildBenchmarkBySurveyOrder(benchmark, column.index)
-    : new Map<number, number>();
+  const summaries = buildDimensionSummaries(
+    buildStatementScores(trustIndex, benchmark, { benchmark: options.benchmark }),
+    trustIndex,
+  );
 
+  const column = resolveBenchmarkColumn(benchmark, options.benchmark ?? {});
   // User-facing benchmark name (never developer wording like "Prototype …").
   const comparison = options.comparisonText ?? formatBenchmarkLabel(column?.label) ?? DEFAULT_COMPARISON;
-  const insights: TrustInsight[] = [];
-  let colorIndex = 0;
 
-  for (const focusArea of trustIndex.focusAreas) {
-    const title = cleanDimension(focusArea.dimension);
-    if (title === '') continue;
-
-    // Focus Area statements → survey numbers (via the Statements catalogue).
-    const surveyNumbers: number[] = [];
-    for (const text of focusArea.statementTexts) {
-      const surveyNumber = textToSurveyNumber.get(normalizeStatementText(text));
-      if (surveyNumber !== undefined) surveyNumbers.push(surveyNumber);
-    }
-
-    // Average the benchmark % for those survey numbers — this is the shown score.
-    const benchmarkValues: number[] = [];
-    for (const surveyNumber of surveyNumbers) {
-      const value = benchmarkBySurveyOrder.get(surveyNumber);
-      if (value !== undefined) benchmarkValues.push(value);
-    }
-    const benchmarkAverage = average(benchmarkValues);
-    if (benchmarkAverage === null) continue; // no benchmark data for this composite
-
-    const score = Math.round(benchmarkAverage);
-    insights.push({
-      id: slug(title),
-      title,
-      companyScore: score,
-      benchmarkScore: score, // same source; no difference is drawn in prototype mode
-      comparisonText: comparison,
-      color: COMPOSITE_COLORS[colorIndex++ % COMPOSITE_COLORS.length],
-    });
-  }
-
-  return insights;
-}
-
-/** Strip leading/trailing FocusArea markers (e.g. "*", "**") and whitespace. */
-function cleanDimension(dimension: string): string {
-  return dimension.replace(/^[*\s]+/, '').replace(/[*\s]+$/, '').trim();
-}
-
-/** Stable id slug from a composite title (matches the calculator's ids). */
-function slug(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+  return summaries.map((summary) => ({
+    ...summary,
+    companyScore: summary.benchmarkScore, // prototype: show the benchmark as the headline score
+    comparisonText: comparison,
+  }));
 }

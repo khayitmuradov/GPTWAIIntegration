@@ -1,6 +1,4 @@
 <div class="page activate-plus">
-  <app-activate-plus-header />
-
   <!-- Import Data action: reveals the workbook upload panel. -->
   <div class="activate-plus__toolbar">
     <app-button
@@ -31,6 +29,10 @@
       [insights]="vm().insights"
       [suggestions]="vm().suggestions"
       [selectedId]="vm().selectedSuggestion.id"
+      [highlights]="statementHighlights()"
+      [companyName]="vm().company.name"
+      [respondentCount]="respondentCount()"
+      [sourceNote]="sourceNote()"
       (selectSuggestion)="select($event)"
     />
 

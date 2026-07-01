@@ -1,0 +1,11 @@
+@use 'variables' as *;
+
+:host {
+  display: block;
+}
+
+.sh-panel {
+  display: flex;
+  flex-direction: column;
+  gap: $space-6;
+}

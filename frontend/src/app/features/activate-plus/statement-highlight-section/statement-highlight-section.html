@@ -1,0 +1,24 @@
+<section class="sh-section">
+  @if (title()) {
+    <h3 class="sh-section__title">{{ title() }}</h3>
+  }
+
+  @if (statements().length) {
+    <ul class="sh-list">
+      @for (s of statements(); track s.stmtNum) {
+        <li class="sh-item">
+          <span class="sh-item__client">{{ s.clientPct }}%</span>
+          <div class="sh-item__body">
+            <p class="sh-item__text">{{ s.text }}</p>
+            <span class="sh-item__bench">Benchmark {{ s.benchmarkPct }}%</span>
+          </div>
+          <span class="sh-item__delta" [class]="'sh-item__delta--' + tone(s.delta)">
+            {{ deltaText(s.delta) }}
+          </span>
+        </li>
+      }
+    </ul>
+  } @else {
+    <p class="sh-section__empty">No statements to show.</p>
+  }
+</section>

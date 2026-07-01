@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { ActivatePlusHeader } from './activate-plus-header/activate-plus-header';
 import { TrustIndexPanel } from './trust-index-panel/trust-index-panel';
 import { PostPreviewPanel } from './post-preview-panel/post-preview-panel';
 import {
@@ -15,9 +14,14 @@ import {
 } from './activate-plus.data';
 import { buildActivatePlusBrief } from './activate-plus.brief';
 import { buildCompanyProfile } from './activate-plus.company';
-import { buildSuggestedPosts } from './suggestions/suggested-post-builder';
+import { buildStatementSuggestedPosts } from './suggestions/statement-suggested-post-builder';
 import { ActivatePlusImportService } from './import/activate-plus-import.service';
-import { calculateTrustInsights } from './calculation/activate-plus-calculator';
+import { buildStatementScores } from './calculation/statement-score-builder';
+import { buildDimensionSummaries } from './calculation/dimension-summary-builder';
+import {
+  buildStatementHighlights,
+  StatementHighlights,
+} from './calculation/statement-highlight-builder';
 import { buildBenchmarkInsights } from './benchmark/benchmark-insight-builder';
 import { resolveBenchmarkColumn } from './calculation/benchmark-resolver';
 import { formatBenchmarkLabel } from './benchmark/benchmark-label';
@@ -34,9 +38,9 @@ import { Icon } from '../../shared/ui/icon/icon';
 /**
  * Prototype mode (Phase 8.1): feed the Trust Insight cards from BENCHMARK
  * percentages (buildBenchmarkInsights) instead of the calculated company scores
- * (calculateTrustInsights), because the demo company scores ~58%. Flip to
- * `false` for the production switch back to real company scores — the Trust
- * Index calculator stays fully wired below and is used when this is false.
+ * (buildStatementScores → buildDimensionSummaries), because the demo company
+ * scores ~58%. Flip to `false` for the production switch back to real company
+ * scores — the statement-score → dimension-summary flow stays wired below.
  */
 const PROTOTYPE_MODE = true;
 
@@ -48,7 +52,7 @@ const PROTOTYPE_MODE = true;
 @Component({
   selector: 'app-activate-plus',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ActivatePlusHeader, TrustIndexPanel, PostPreviewPanel, ImportDataPanel, Button, Icon],
+  imports: [TrustIndexPanel, PostPreviewPanel, ImportDataPanel, Button, Icon],
   templateUrl: './activate-plus.html',
   styleUrl: './activate-plus.scss',
 })
@@ -90,15 +94,13 @@ export class ActivatePlus {
   protected readonly displayInsights = signal<TrustInsight[] | null>(null);
 
   /**
-   * Suggested posts generated from the display insights, or null when none exist
-   * (→ placeholder). Pure derivation — safe inside a computed (no side effects).
-   * Non-null only when displayInsights is non-empty.
+   * Suggested posts generated from the imported Statement Highlights (top
+   * statements), or null when none exist (→ placeholder). Pure derivation — safe
+   * inside a computed (no side effects).
    */
   protected readonly generatedSuggestions = computed<SuggestedPost[] | null>(() => {
-    const insights = this.displayInsights();
-    return insights
-      ? buildSuggestedPosts(insights, this.trustIndexWorkbook(), this.benchmarkWorkbook())
-      : null;
+    const highlights = this.statementHighlights();
+    return highlights ? buildStatementSuggestedPosts(highlights) : null;
   });
 
   /** Company profile from the imported workbook, or null → placeholder. Pure. */
@@ -107,11 +109,41 @@ export class ActivatePlus {
     return trust ? buildCompanyProfile(trust.client, ACTIVATE_PLUS_COMPANY) : null;
   });
 
+  /**
+   * Ranked statement highlights derived from the single statement-maths source.
+   * Exposed for a later phase — NOT yet wired into the template (nothing changes
+   * visually). Null until both workbooks are imported. Pure computed.
+   */
+  protected readonly statementHighlights = computed<StatementHighlights | null>(() => {
+    const trust = this.trustIndexWorkbook();
+    const bench = this.benchmarkWorkbook();
+    if (!trust || !bench) return null;
+    return buildStatementHighlights(buildStatementScores(trust, bench));
+  });
+
   /** User-facing benchmark name for the preview card ('' → hidden in placeholder mode). */
   protected readonly benchmarkLabel = computed(() => {
     const bench = this.benchmarkWorkbook();
     if (!bench) return '';
     return formatBenchmarkLabel(resolveBenchmarkColumn(bench, {})?.label) ?? '';
+  });
+
+  /** Respondent count from the imported Organization sheet (null in placeholder mode). */
+  protected readonly respondentCount = computed(
+    () => this.trustIndexWorkbook()?.organizationResponses.length ?? null,
+  );
+
+  /** Data provenance note shown at the bottom of the results panel (imported only). */
+  protected readonly sourceNote = computed(() => {
+    const trust = this.trustIndexWorkbook();
+    const bench = this.benchmarkWorkbook();
+    if (!trust || !bench) return '';
+    const company = this.companyProfile()?.name ?? '';
+    const column = resolveBenchmarkColumn(bench, {});
+    const label = formatBenchmarkLabel(column?.label) ?? 'Sector Benchmark';
+    const responses = column?.responseCount;
+    const responsePart = responses != null ? ` (${responses.toLocaleString()} responses)` : '';
+    return `Emprising Trust Index™ · ${company} · ${trust.organizationResponses.length} respondents · Benchmark: ${label}${responsePart}`;
   });
 
   /**
@@ -202,10 +234,9 @@ export class ActivatePlus {
    * Build the display Trust Insights from the parsed workbooks and apply them to
    * the view model (via the displayInsights signal). In PROTOTYPE_MODE the cards
    * are populated from benchmark percentages (buildBenchmarkInsights); otherwise
-   * from the calculated company scores (calculateTrustInsights). On an empty
-   * result or unexpected error, falls back to placeholder data and notifies. The
-   * Trust Index workbook is still parsed + kept, and the calculator is still
-   * available for the production switch.
+   * from the calculated company scores (buildStatementScores → dimension
+   * summaries). On an empty result or unexpected error, falls back to placeholder
+   * data and notifies. The Trust Index workbook is still parsed + kept.
    */
   private applyInsights(
     trustIndex: ParsedTrustIndexWorkbook,
@@ -214,7 +245,7 @@ export class ActivatePlus {
     try {
       const insights = PROTOTYPE_MODE
         ? buildBenchmarkInsights(trustIndex, benchmark)
-        : calculateTrustInsights(trustIndex, benchmark);
+        : buildDimensionSummaries(buildStatementScores(trustIndex, benchmark), trustIndex);
       if (insights.length === 0) {
         this.displayInsights.set(null);
         this.toast.info(

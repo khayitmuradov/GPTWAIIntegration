@@ -1,0 +1,88 @@
+@use 'variables' as *;
+
+:host {
+  display: block;
+}
+
+.sh-section {
+  display: flex;
+  flex-direction: column;
+  gap: $space-3;
+}
+
+.sh-section__title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.sh-section__empty {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.sh-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: $space-2;
+}
+
+.sh-item {
+  display: flex;
+  align-items: center;
+  gap: $space-3;
+  padding: $space-3;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+}
+
+.sh-item__client {
+  flex-shrink: 0;
+  min-width: 3.2rem;
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--accent);
+}
+
+.sh-item__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sh-item__text {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--text-primary);
+}
+
+.sh-item__bench {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.sh-item__delta {
+  flex-shrink: 0;
+  font-size: 0.8rem;
+  font-weight: 800;
+
+  &--positive {
+    color: var(--success, #17926a);
+  }
+  &--negative {
+    color: var(--danger);
+  }
+  &--neutral {
+    color: var(--text-muted);
+  }
+}
