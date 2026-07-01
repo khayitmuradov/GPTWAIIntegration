@@ -5,6 +5,18 @@
   display: block;
 }
 
+// Import Data action bar + revealed panel.
+.activate-plus__toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin: $space-4 0;
+}
+
+.activate-plus__import {
+  display: block;
+  margin-bottom: $space-6;
+}
+
 // Two-column workspace: left (data) | right (preview). Collapses to a single
 // stacked column on tablet/mobile, mirroring the Compare page's responsive grid.
 .activate-plus__body {

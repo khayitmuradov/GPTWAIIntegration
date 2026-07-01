@@ -1,6 +1,30 @@
 <div class="page activate-plus">
   <app-activate-plus-header />
 
+  <!-- Import Data action: reveals the workbook upload panel. -->
+  <div class="activate-plus__toolbar">
+    <app-button
+      variant="secondary"
+      size="sm"
+      [attr.aria-expanded]="importOpen()"
+      (click)="toggleImport()"
+    >
+      <app-icon name="upload" [size]="16" /> Import Data
+    </app-button>
+  </div>
+
+  @if (importOpen()) {
+    <app-import-data-panel
+      class="activate-plus__import"
+      [trustIndexFile]="trustIndexFile()"
+      [benchmarkFile]="benchmarkFile()"
+      [parsing]="parsing()"
+      [parsed]="imported()"
+      (workbookChange)="onWorkbookChange($event)"
+      (startImport)="importWorkbooks()"
+    />
+  }
+
   <div class="activate-plus__body">
     <!-- Left: Trust Index highlights + selectable suggestions. -->
     <app-trust-index-panel

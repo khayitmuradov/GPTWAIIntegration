@@ -1,0 +1,43 @@
+<div class="import-panel">
+  <header class="import-panel__head">
+    <h2 class="import-panel__title">Import data</h2>
+    <p class="import-panel__hint">
+      Choose the two workbooks Activate+ needs. Files stay in your browser — nothing is uploaded or
+      read yet.
+    </p>
+  </header>
+
+  <div class="import-panel__slots">
+    <app-workbook-upload-field
+      label="Trust Index workbook"
+      hint="Trust Index export · .xlsx"
+      [file]="trustIndexFile()"
+      (picked)="pick('trustIndex', $event)"
+      (cleared)="clear('trustIndex')"
+    />
+    <app-workbook-upload-field
+      label="Benchmark workbook"
+      hint="Benchmark export · .xlsx"
+      [file]="benchmarkFile()"
+      (picked)="pick('benchmark', $event)"
+      (cleared)="clear('benchmark')"
+    />
+  </div>
+
+  <div class="import-panel__actions">
+    <div class="import-panel__status" [class.ready]="readyToImport() || parsed()">
+      <app-icon [name]="statusIcon()" [size]="16" />
+      <span>{{ statusText() }}</span>
+    </div>
+
+    <app-button
+      variant="primary"
+      size="sm"
+      [disabled]="!readyToImport() || parsing()"
+      [loading]="parsing()"
+      (click)="startImport.emit()"
+    >
+      <app-icon name="upload" [size]="16" /> Import workbooks
+    </app-button>
+  </div>
+</div>

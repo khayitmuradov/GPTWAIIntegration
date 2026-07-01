@@ -92,20 +92,26 @@ export const ACTIVATE_PLUS_SUGGESTIONS: SuggestedPost[] = [
 
 /**
  * Assemble the page view model for a given selected suggestion. Pure function —
- * no side effects — so it can later be fed by imported/generated data instead of
- * these constants.
+ * no side effects.
+ *
+ * `insights` and `suggestions` both default to the placeholder constants, so
+ * existing callers are unchanged. When the page has imported workbooks it passes
+ * the calculated TrustInsight[] and the SuggestedPost[] generated from them;
+ * those are the only slices that swap. The selected suggestion is resolved from
+ * whichever `suggestions` list is in use (one assembly path, no duplication).
  */
 export function createActivatePlusViewModel(
   selectedSuggestionId: string = ACTIVATE_PLUS_SUGGESTIONS[0].id,
+  insights: TrustInsight[] = ACTIVATE_PLUS_INSIGHTS,
+  suggestions: SuggestedPost[] = ACTIVATE_PLUS_SUGGESTIONS,
 ): ActivatePlusViewModel {
   const selectedSuggestion =
-    ACTIVATE_PLUS_SUGGESTIONS.find((s) => s.id === selectedSuggestionId) ??
-    ACTIVATE_PLUS_SUGGESTIONS[0];
+    suggestions.find((s) => s.id === selectedSuggestionId) ?? suggestions[0];
 
   return {
     company: ACTIVATE_PLUS_COMPANY,
-    insights: ACTIVATE_PLUS_INSIGHTS,
-    suggestions: ACTIVATE_PLUS_SUGGESTIONS,
+    insights,
+    suggestions,
     selectedSuggestion,
   };
 }
