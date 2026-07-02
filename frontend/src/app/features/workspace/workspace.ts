@@ -316,9 +316,21 @@ export class Workspace {
     }
   }
 
+  /**
+   * Grow the prompt textarea to fit its content, but never past its CSS
+   * `max-height`. Past that cap the height is pinned and the textarea scrolls
+   * internally (`overflow-y: auto`) — so a long prompt no longer expands the page
+   * or pushes the caret out of view. The cap is read from CSS so it stays the
+   * single source of truth (falls back to the natural height if `max-height` is
+   * unset).
+   */
   protected autoGrow(el: HTMLTextAreaElement): void {
     el.style.height = 'auto';
-    el.style.height = `${el.scrollHeight}px`;
+    const maxHeight = parseFloat(getComputedStyle(el).maxHeight);
+    const target = Number.isFinite(maxHeight)
+      ? Math.min(el.scrollHeight, maxHeight)
+      : el.scrollHeight;
+    el.style.height = `${target}px`;
   }
 
   // ----- Selection handlers -----
