@@ -1,0 +1,274 @@
+import { computed, inject, Injectable, signal } from '@angular/core';
+import { ActivatePlusViewModel, SuggestedPost, TrustInsight } from './activate-plus.models';
+import {
+  ACTIVATE_PLUS_COMPANY,
+  ACTIVATE_PLUS_SUGGESTIONS,
+  createActivatePlusViewModel,
+} from './activate-plus.data';
+import { buildActivatePlusBrief } from './activate-plus.brief';
+import { buildCompanyProfile } from './activate-plus.company';
+import { buildStatementSuggestedPosts } from './suggestions/statement-suggested-post-builder';
+import { ActivatePlusImportService } from './import/activate-plus-import.service';
+import { buildStatementScores } from './calculation/statement-score-builder';
+import { buildDimensionSummaries } from './calculation/dimension-summary-builder';
+import {
+  buildStatementHighlights,
+  StatementHighlights,
+} from './calculation/statement-highlight-builder';
+import { buildBenchmarkInsights } from './benchmark/benchmark-insight-builder';
+import { resolveBenchmarkColumn } from './calculation/benchmark-resolver';
+import { formatBenchmarkLabel } from './benchmark/benchmark-label';
+import { WorkbookValidationError } from './import/workbook-validation';
+import {
+  ParsedBenchmarkWorkbook,
+  ParsedTrustIndexWorkbook,
+} from './import/workbook.models';
+import { WorkbookSelection } from './import-data-panel/import-data-panel';
+import { ToastService } from '../../core/services/toast.service';
+
+/**
+ * Dimension-card source. When false (Phase 11.1), the cards show the client's
+ * real Trust Index scores + benchmark (buildStatementScores →
+ * buildDimensionSummaries). When true it falls back to the old prototype
+ * behaviour that displayed the benchmark % as the headline number
+ * (buildBenchmarkInsights). No calculations differ between the two — only which
+ * existing builder feeds the cards.
+ */
+const PROTOTYPE_MODE = false;
+
+/**
+ * Root-provided store that owns ALL Activate+ state — selected files, parsed
+ * workbooks, calculated insights, and the current suggestion selection — plus
+ * the pure derivations that feed the page.
+ *
+ * Because it is `providedIn: 'root'` it is a single app-lifetime instance, so
+ * the state survives route changes: leaving Activate+ destroys the *component*,
+ * not this store, and returning re-binds to the same signals with no re-parse
+ * and no re-import. State is only cleared by an explicit user action
+ * (`onWorkbookChange` on remove/replace, or `reset()`) or a browser refresh.
+ *
+ * All the maths still lives in the existing pure builders/services; this store
+ * only holds state and calls them — it re-implements nothing.
+ */
+@Injectable({ providedIn: 'root' })
+export class ActivatePlusStore {
+  private readonly importService = inject(ActivatePlusImportService);
+  private readonly toast = inject(ToastService);
+
+  // ----- Persistent state -----
+  /** Selected workbooks, held in memory only. */
+  readonly trustIndexFile = signal<File | null>(null);
+  readonly benchmarkFile = signal<File | null>(null);
+  /** True while parsing/validating. */
+  readonly parsing = signal(false);
+  /** Parsed workbook objects (the source for every derivation below). */
+  readonly trustIndexWorkbook = signal<ParsedTrustIndexWorkbook | null>(null);
+  readonly benchmarkWorkbook = signal<ParsedBenchmarkWorkbook | null>(null);
+  /**
+   * Trust Insights that feed the dimension cards, or null when nothing has been
+   * imported (→ placeholder). Set once at import time so the derivations below
+   * stay pure.
+   */
+  readonly displayInsights = signal<TrustInsight[] | null>(null);
+  /** Currently selected suggestion (defaults to the first). */
+  private readonly selectedId = signal(ACTIVATE_PLUS_SUGGESTIONS[0].id);
+
+  // ----- Derived state (pure) -----
+  /** Both workbooks parsed successfully. */
+  readonly imported = computed(
+    () => !!this.trustIndexWorkbook() && !!this.benchmarkWorkbook(),
+  );
+
+  /** Company profile from the imported workbook, or null → placeholder. */
+  readonly companyProfile = computed(() => {
+    const trust = this.trustIndexWorkbook();
+    return trust ? buildCompanyProfile(trust.client, ACTIVATE_PLUS_COMPANY) : null;
+  });
+
+  /** Ranked statement highlights derived from the single statement-maths source. */
+  readonly statementHighlights = computed<StatementHighlights | null>(() => {
+    const trust = this.trustIndexWorkbook();
+    const bench = this.benchmarkWorkbook();
+    if (!trust || !bench) return null;
+    return buildStatementHighlights(buildStatementScores(trust, bench));
+  });
+
+  /** User-facing benchmark name for the preview card ('' → hidden in placeholder mode). */
+  readonly benchmarkLabel = computed(() => {
+    const bench = this.benchmarkWorkbook();
+    if (!bench) return '';
+    return formatBenchmarkLabel(resolveBenchmarkColumn(bench, {})?.label) ?? '';
+  });
+
+  /** Suggested posts generated from the imported Statement Highlights, or null. */
+  readonly generatedSuggestions = computed<SuggestedPost[] | null>(() => {
+    const highlights = this.statementHighlights();
+    return highlights
+      ? buildStatementSuggestedPosts(highlights, this.companyProfile(), this.benchmarkLabel())
+      : null;
+  });
+
+  /** Respondent count from the imported Organization sheet (null in placeholder mode). */
+  readonly respondentCount = computed(
+    () => this.trustIndexWorkbook()?.organizationResponses.length ?? null,
+  );
+
+  /** Data provenance note shown at the bottom of the results panel (imported only). */
+  readonly sourceNote = computed(() => {
+    const trust = this.trustIndexWorkbook();
+    const bench = this.benchmarkWorkbook();
+    if (!trust || !bench) return '';
+    const company = this.companyProfile()?.name ?? '';
+    const column = resolveBenchmarkColumn(bench, {});
+    const label = formatBenchmarkLabel(column?.label) ?? 'Sector Benchmark';
+    const responses = column?.responseCount;
+    const responsePart = responses != null ? ` (${responses.toLocaleString()} responses)` : '';
+    return `Emprising Trust Index™ · ${company} · ${trust.organizationResponses.length} respondents · Benchmark: ${label}${responsePart}`;
+  });
+
+  /**
+   * Single view model the template binds to. Recomputes when the selection, the
+   * display insights, the generated suggestions, or the company change. Falls
+   * back to the placeholder insights, suggestions AND company (the function's
+   * defaults) whenever no imported data is available.
+   */
+  readonly vm = computed<ActivatePlusViewModel>(() =>
+    createActivatePlusViewModel(
+      this.selectedId(),
+      this.displayInsights() ?? undefined,
+      this.generatedSuggestions() ?? undefined,
+      this.companyProfile() ?? undefined,
+    ),
+  );
+
+  // ----- Commands -----
+  select(id: string): void {
+    this.selectedId.set(id);
+  }
+
+  /**
+   * Apply a workbook slot change from the Import Data panel. Validates only the
+   * .xlsx extension (no workbook parsing yet) and stores the File in memory.
+   * Assigning a single signal per slot inherently keeps exactly one file each:
+   * a new pick replaces the prior file; a clear sets it back to null.
+   */
+  onWorkbookChange(selection: WorkbookSelection): void {
+    if (selection.file && !this.isXlsx(selection.file)) {
+      this.toast.error('Unsupported file', 'Please choose an .xlsx workbook.');
+      return;
+    }
+    if (selection.slot === 'trustIndex') {
+      this.trustIndexFile.set(selection.file);
+    } else {
+      this.benchmarkFile.set(selection.file);
+    }
+    // A file changed → any previously parsed/derived result is stale.
+    this.trustIndexWorkbook.set(null);
+    this.benchmarkWorkbook.set(null);
+    this.displayInsights.set(null); // revert the cards to placeholder data
+  }
+
+  /**
+   * Read + structurally validate both selected workbooks, then build the display
+   * Trust Insights from them. No persistence, no backend. If parsing or
+   * insight-building fails, the page falls back to placeholder data and stays
+   * fully usable.
+   */
+  async importWorkbooks(): Promise<void> {
+    const trustIndex = this.trustIndexFile();
+    const benchmark = this.benchmarkFile();
+    if (!trustIndex || !benchmark || this.parsing()) return;
+
+    this.parsing.set(true);
+    try {
+      const [trustIndexWorkbook, benchmarkWorkbook] = await Promise.all([
+        this.importService.parseTrustIndex(trustIndex),
+        this.importService.parseBenchmark(benchmark),
+      ]);
+      this.trustIndexWorkbook.set(trustIndexWorkbook);
+      this.benchmarkWorkbook.set(benchmarkWorkbook);
+      this.applyInsights(trustIndexWorkbook, benchmarkWorkbook);
+    } catch (error) {
+      this.trustIndexWorkbook.set(null);
+      this.benchmarkWorkbook.set(null);
+      this.displayInsights.set(null);
+      const message =
+        error instanceof WorkbookValidationError
+          ? error.message
+          : 'We couldn’t parse the workbooks. Please check the files and try again.';
+      this.toast.error('Import failed', message);
+    } finally {
+      this.parsing.set(false);
+    }
+  }
+
+  /**
+   * Build the Create Post brief for the currently selected suggestion. Resolves
+   * the Trust Insight the suggestion celebrates (falling back to the first) and
+   * passes the imported workbooks so the builder can enrich the brief.
+   */
+  buildBrief(): string {
+    const { selectedSuggestion, company, insights } = this.vm();
+    const insight =
+      insights.find((i) => i.id === selectedSuggestion.insightId) ?? insights[0];
+    return buildActivatePlusBrief(
+      company,
+      insight,
+      selectedSuggestion,
+      this.trustIndexWorkbook(),
+      this.benchmarkWorkbook(),
+    );
+  }
+
+  /** Clear the whole session back to the empty state (explicit reset). */
+  reset(): void {
+    this.trustIndexFile.set(null);
+    this.benchmarkFile.set(null);
+    this.parsing.set(false);
+    this.trustIndexWorkbook.set(null);
+    this.benchmarkWorkbook.set(null);
+    this.displayInsights.set(null);
+    this.selectedId.set(ACTIVATE_PLUS_SUGGESTIONS[0].id);
+  }
+
+  private isXlsx(file: File): boolean {
+    return file.name.toLowerCase().endsWith('.xlsx');
+  }
+
+  /**
+   * Build the display Trust Insights from the parsed workbooks. In PROTOTYPE_MODE
+   * the cards are populated from benchmark percentages (buildBenchmarkInsights);
+   * otherwise from the calculated company scores (buildStatementScores →
+   * dimension summaries). On an empty result or unexpected error, falls back to
+   * placeholder data and notifies.
+   */
+  private applyInsights(
+    trustIndex: ParsedTrustIndexWorkbook,
+    benchmark: ParsedBenchmarkWorkbook,
+  ): void {
+    try {
+      const insights = PROTOTYPE_MODE
+        ? buildBenchmarkInsights(trustIndex, benchmark)
+        : buildDimensionSummaries(buildStatementScores(trustIndex, benchmark), trustIndex);
+      if (insights.length === 0) {
+        this.displayInsights.set(null);
+        this.toast.info(
+          'Workbooks imported',
+          'No Trust Insights could be derived from these files — showing sample data.',
+        );
+        return;
+      }
+      this.displayInsights.set(insights);
+      this.toast.success(
+        'Workbooks imported',
+        `Loaded ${insights.length} Trust Insight${insights.length === 1 ? '' : 's'} from your data.`,
+      );
+    } catch {
+      this.displayInsights.set(null);
+      this.toast.error(
+        'Import processing failed',
+        'We imported the files but couldn’t build Trust Insights — showing sample data.',
+      );
+    }
+  }
+}

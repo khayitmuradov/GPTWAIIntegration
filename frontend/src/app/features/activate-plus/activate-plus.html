@@ -2,36 +2,36 @@
   <!-- Always visible: full upload panel before import, compact "Imported data" card after. -->
   <app-import-data-panel
     class="activate-plus__import"
-    [class.activate-plus__import--empty]="!imported()"
-    [compact]="imported()"
-    [trustIndexFile]="trustIndexFile()"
-    [benchmarkFile]="benchmarkFile()"
-    [parsing]="parsing()"
-    [parsed]="imported()"
-    (workbookChange)="onWorkbookChange($event)"
-    (startImport)="importWorkbooks()"
+    [class.activate-plus__import--empty]="!store.imported()"
+    [compact]="store.imported()"
+    [trustIndexFile]="store.trustIndexFile()"
+    [benchmarkFile]="store.benchmarkFile()"
+    [parsing]="store.parsing()"
+    [parsed]="store.imported()"
+    (workbookChange)="store.onWorkbookChange($event)"
+    (startImport)="store.importWorkbooks()"
   />
 
   <!-- Dashboard: only after both workbooks are imported. -->
-  @if (imported()) {
+  @if (store.imported()) {
     <div class="activate-plus__body">
       <!-- Left: Trust Index results + selectable suggestions. -->
       <app-trust-index-panel
-        [insights]="vm().insights"
-        [suggestions]="vm().suggestions"
-        [selectedId]="vm().selectedSuggestion.id"
-        [highlights]="statementHighlights()"
-        [companyName]="vm().company.name"
-        [respondentCount]="respondentCount()"
-        [sourceNote]="sourceNote()"
-        (selectSuggestion)="select($event)"
+        [insights]="store.vm().insights"
+        [suggestions]="store.vm().suggestions"
+        [selectedId]="store.vm().selectedSuggestion.id"
+        [highlights]="store.statementHighlights()"
+        [companyName]="store.vm().company.name"
+        [respondentCount]="store.respondentCount()"
+        [sourceNote]="store.sourceNote()"
+        (selectSuggestion)="store.select($event)"
       />
 
       <!-- Right: preview of the selected suggestion. -->
       <app-post-preview-panel
-        [company]="vm().company"
-        [preview]="vm().selectedSuggestion.preview"
-        [benchmarkLabel]="benchmarkLabel()"
+        [company]="store.vm().company"
+        [preview]="store.vm().selectedSuggestion.preview"
+        [benchmarkLabel]="store.benchmarkLabel()"
         (create)="createContent()"
       />
     </div>
