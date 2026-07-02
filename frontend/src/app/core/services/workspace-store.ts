@@ -11,6 +11,18 @@ import { GenerationRecord, TextRecord } from '../models/history.models';
 export type ContentType = 'image' | 'video' | 'text';
 export type ActionType = 'generate' | 'edit';
 
+/**
+ * Composer seed handed in by Activate+ when launching Create Post. Carries only
+ * pre-fill inputs (no result/history metadata) — the user picks a type and
+ * generates from there.
+ */
+export interface ActivatePlusSeed {
+  /** Pre-filled prompt/brief built from the selected Activate+ suggestion. */
+  prompt: string;
+  /** Generation type to open on (defaults to text). */
+  contentType?: ContentType;
+}
+
 /** Metadata shown when a generation is reopened from history. */
 export interface ReopenMeta {
   kind: 'image' | 'text';
@@ -104,6 +116,41 @@ export class WorkspaceStore {
     this.file.set(null);
     this.previewUrl.set(null);
 
+    this.videoFile.set(null);
+    this.videoDetectedAspect.set(null);
+  }
+
+  /**
+   * Seed the composer from an Activate+ suggestion, then hand off to Create Post.
+   * Distinct from loadImageRecord/loadTextRecord: it carries NO generated result
+   * and NO reopened-from-history metadata — it only pre-fills composer inputs so
+   * the user chooses a generation type and hits Generate. Defaults to a text post.
+   * Generation itself stays entirely inside Create Post.
+   */
+  loadFromActivatePlus(seed: ActivatePlusSeed): void {
+    this.clearResults();
+    this.meta.set(null);
+
+    // Pre-fill inputs from the suggestion.
+    this.contentType.set(seed.contentType ?? 'text');
+    this.action.set('generate');
+    this.prompt.set(seed.prompt);
+
+    // Sensible generation defaults (same baseline as reset()).
+    this.provider.set('OpenAI');
+    this.sizeId.set('story');
+    this.quality.set('low');
+    this.videoProvider.set('OpenAI');
+    this.videoSize.set('1280x720');
+    this.videoQuality.set('medium');
+    this.videoDuration.set(4);
+    this.preserveRatio.set(true);
+
+    // An Activate+ seed brings no uploads; drop any lingering local files.
+    const preview = this.previewUrl();
+    if (preview) URL.revokeObjectURL(preview);
+    this.file.set(null);
+    this.previewUrl.set(null);
     this.videoFile.set(null);
     this.videoDetectedAspect.set(null);
   }

@@ -1,0 +1,119 @@
+@use 'variables' as *;
+
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: $space-2;
+}
+
+.wbf__label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+// ---- Empty state: drag & drop / click zone ----
+.wbf__zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  padding: $space-4;
+  border: 1.5px dashed var(--border-strong);
+  background: var(--bg-surface-2);
+  color: var(--text-secondary);
+  text-align: center;
+  transition: background $dur $ease, border-color $dur $ease, color $dur $ease;
+
+  &:hover,
+  &.dragover {
+    border-color: var(--accent);
+    color: var(--text-primary);
+    background: var(--bg-hover);
+  }
+}
+
+.wbf__zone-icon {
+  display: inline-flex;
+  color: var(--accent);
+}
+
+.wbf__zone-title {
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.wbf__zone-hint {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+// ---- Filled state: selected file ----
+.wbf__file {
+  display: flex;
+  align-items: center;
+  gap: $space-3;
+  padding: $space-2 $space-3;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface-2);
+}
+
+.wbf__icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.wbf__info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.wbf__name {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wbf__meta {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.wbf__actions {
+  display: inline-flex;
+  gap: $space-2;
+  flex-shrink: 0;
+}
+
+.wbf__btn {
+  padding: 5px $space-3;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+  font-weight: 600;
+  transition: background $dur $ease, color $dur $ease, border-color $dur $ease;
+
+  &:hover {
+    color: var(--text-primary);
+    border-color: var(--accent);
+  }
+
+  &--danger:hover {
+    color: var(--danger);
+    border-color: var(--danger);
+  }
+}

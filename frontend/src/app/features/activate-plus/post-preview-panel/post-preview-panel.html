@@ -1,0 +1,16 @@
+<div class="post-preview">
+  <h2 class="post-preview__heading">Post preview</h2>
+
+  <app-social-preview-card
+    [companyName]="company().name"
+    [certification]="company().certification"
+    [score]="preview().score"
+    [statement]="preview().headline"
+    [badgeLabel]="company().badgeLabel"
+    [benchmarkLabel]="benchmarkLabel()"
+  />
+
+  <app-generated-post-content [text]="preview().body" [hashtags]="preview().hashtags" />
+
+  <app-preview-actions (create)="create.emit()" />
+</div>

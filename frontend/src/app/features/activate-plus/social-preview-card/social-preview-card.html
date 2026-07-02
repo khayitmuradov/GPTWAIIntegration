@@ -1,0 +1,23 @@
+<app-card>
+  <div class="social">
+    <header class="social__head">
+      <span class="social__avatar" aria-hidden="true">{{ initial() }}</span>
+      <span class="social__company">
+        <span class="social__name">{{ companyName() }}</span>
+        @if (certification()) {
+          <span class="social__cert">{{ certification() }}</span>
+        }
+      </span>
+    </header>
+
+    <p class="social__score">{{ score() }}</p>
+    <p class="social__statement">{{ statement() }}</p>
+
+    <footer class="social__foot">
+      <span class="social__badge">{{ badgeLabel() }}</span>
+      @if (benchmarkLabel()) {
+        <span class="social__benchmark">Benchmarked vs {{ benchmarkLabel() }}</span>
+      }
+    </footer>
+  </div>
+</app-card>

@@ -1,0 +1,57 @@
+@use 'variables' as *;
+@use 'mixins' as *;
+
+:host {
+  display: block;
+}
+
+.suggestion {
+  display: flex;
+  align-items: center;
+  gap: $space-3;
+  padding: $space-3 $space-4;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  transition: background $dur $ease, border-color $dur $ease;
+}
+
+.suggestion:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-hover);
+}
+
+.suggestion--selected,
+.suggestion--selected:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.suggestion__indicator {
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  transition: box-shadow $dur $ease;
+}
+
+.suggestion__check {
+  margin-left: auto;
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
+// Stronger emphasis on the selected row's indicator.
+.suggestion--selected .suggestion__indicator {
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.suggestion__title {
+  font-size: 0.9rem;
+  color: var(--text-primary);
+  @include clamp-lines(1);
+}
+
+.suggestion--selected .suggestion__title {
+  font-weight: 600;
+}

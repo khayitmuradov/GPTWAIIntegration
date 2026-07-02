@@ -1,0 +1,82 @@
+@use 'variables' as *;
+@use 'mixins' as *;
+
+:host {
+  display: block;
+}
+
+.import-panel {
+  display: flex;
+  flex-direction: column;
+  gap: $space-5;
+  padding: $space-5;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+// Compact "Imported data" card shown above the results after import.
+.import-panel--compact {
+  gap: $space-3;
+  padding: $space-4;
+
+  .import-panel__title {
+    font-size: 0.9rem;
+  }
+
+  .import-panel__slots {
+    gap: $space-3;
+  }
+}
+
+.import-panel__head {
+  display: flex;
+  flex-direction: column;
+  gap: $space-1;
+}
+
+.import-panel__title {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.import-panel__hint {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.import-panel__slots {
+  display: grid;
+  // minmax(0, …) lets each slot shrink so the filename ellipsizes instead of
+  // pushing the field outside the card.
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: $space-5;
+
+  @include down($bp-md) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.import-panel__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $space-4;
+  flex-wrap: wrap;
+}
+
+.import-panel__status {
+  display: inline-flex;
+  align-items: center;
+  gap: $space-2;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+
+  &.ready {
+    color: var(--success, #17926a);
+  }
+}

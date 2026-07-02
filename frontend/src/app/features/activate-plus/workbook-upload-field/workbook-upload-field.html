@@ -1,0 +1,31 @@
+<span class="wbf__label">{{ label() }}</span>
+
+@if (file(); as f) {
+  <div class="wbf__file">
+    <span class="wbf__icon"><app-icon name="check" [size]="18" /></span>
+    <div class="wbf__info">
+      <span class="wbf__name" [title]="f.name">{{ f.name }}</span>
+      <span class="wbf__meta">{{ sizeLabel(f) }}</span>
+    </div>
+    <div class="wbf__actions">
+      <button type="button" class="wbf__btn" (click)="openPicker()">Replace</button>
+      <button type="button" class="wbf__btn wbf__btn--danger" (click)="remove()">Remove</button>
+    </div>
+  </div>
+} @else {
+  <button
+    type="button"
+    class="wbf__zone"
+    [class.dragover]="dragOver()"
+    (click)="openPicker()"
+    (dragover)="onDragOver($event)"
+    (dragleave)="onDragLeave($event)"
+    (drop)="onDrop($event)"
+  >
+    <span class="wbf__zone-icon"><app-icon name="upload" [size]="22" /></span>
+    <span class="wbf__zone-title">Drag &amp; drop, or click to choose</span>
+    <span class="wbf__zone-hint">{{ hint() }}</span>
+  </button>
+}
+
+<input #fileInput type="file" [accept]="accept()" (change)="onSelected($event)" hidden />

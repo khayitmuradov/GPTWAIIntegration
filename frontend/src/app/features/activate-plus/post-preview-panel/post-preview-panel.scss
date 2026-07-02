@@ -1,0 +1,17 @@
+@use 'variables' as *;
+
+:host {
+  display: block;
+}
+
+.post-preview {
+  display: flex;
+  flex-direction: column;
+  gap: $space-5;
+}
+
+.post-preview__heading {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}

@@ -1,0 +1,97 @@
+@use 'variables' as *;
+
+:host {
+  display: block;
+}
+
+// The inner block stands in for the generated social image.
+.social {
+  display: flex;
+  flex-direction: column;
+  gap: $space-4;
+  min-height: 280px;
+  padding: $space-6;
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border);
+}
+
+.social__head {
+  display: flex;
+  align-items: center;
+  gap: $space-3;
+}
+
+.social__avatar {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 800;
+  font-size: 1.1rem;
+}
+
+.social__company {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.social__name {
+  font-weight: 700;
+  font-size: 1rem;
+  color: var(--text-primary);
+}
+
+.social__cert {
+  margin-top: 2px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.social__score {
+  margin-top: $space-2;
+  font-size: 3.5rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--accent);
+}
+
+.social__statement {
+  font-size: 1.1rem;
+  line-height: 1.4;
+  color: var(--text-primary);
+  max-width: 32ch;
+}
+
+// Badge + benchmark line, pushed to the bottom of the "image".
+.social__foot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: $space-2;
+  margin-top: auto;
+}
+
+// GPTW badge placeholder.
+.social__badge {
+  padding: $space-2 $space-3;
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #fff;
+  background: var(--accent);
+}
+
+.social__benchmark {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}

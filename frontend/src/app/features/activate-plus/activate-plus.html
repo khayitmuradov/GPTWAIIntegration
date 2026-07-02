@@ -1,0 +1,39 @@
+<div class="page activate-plus">
+  <!-- Always visible: full upload panel before import, compact "Imported data" card after. -->
+  <app-import-data-panel
+    class="activate-plus__import"
+    [class.activate-plus__import--empty]="!imported()"
+    [compact]="imported()"
+    [trustIndexFile]="trustIndexFile()"
+    [benchmarkFile]="benchmarkFile()"
+    [parsing]="parsing()"
+    [parsed]="imported()"
+    (workbookChange)="onWorkbookChange($event)"
+    (startImport)="importWorkbooks()"
+  />
+
+  <!-- Dashboard: only after both workbooks are imported. -->
+  @if (imported()) {
+    <div class="activate-plus__body">
+      <!-- Left: Trust Index results + selectable suggestions. -->
+      <app-trust-index-panel
+        [insights]="vm().insights"
+        [suggestions]="vm().suggestions"
+        [selectedId]="vm().selectedSuggestion.id"
+        [highlights]="statementHighlights()"
+        [companyName]="vm().company.name"
+        [respondentCount]="respondentCount()"
+        [sourceNote]="sourceNote()"
+        (selectSuggestion)="select($event)"
+      />
+
+      <!-- Right: preview of the selected suggestion. -->
+      <app-post-preview-panel
+        [company]="vm().company"
+        [preview]="vm().selectedSuggestion.preview"
+        [benchmarkLabel]="benchmarkLabel()"
+        (create)="createContent()"
+      />
+    </div>
+  }
+</div>

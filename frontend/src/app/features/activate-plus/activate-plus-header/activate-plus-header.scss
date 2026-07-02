@@ -1,0 +1,20 @@
+@use 'variables' as *;
+
+:host {
+  display: block;
+}
+
+.ap-header {
+  margin-bottom: $space-6;
+}
+
+.ap-header__title {
+  font-size: 2rem;
+}
+
+.ap-header__subtitle {
+  margin-top: $space-2;
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+  max-width: 70ch;
+}

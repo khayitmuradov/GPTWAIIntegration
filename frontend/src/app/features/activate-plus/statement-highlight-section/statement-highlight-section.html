@@ -1,0 +1,26 @@
+<section class="sh-section">
+  @if (title()) {
+    <h3 class="sh-section__title">{{ title() }}</h3>
+  }
+
+  @if (statements().length) {
+    <!-- Same 2-col card grid as the Dimensions tab. -->
+    <div class="sh-grid">
+      @for (s of statements(); track s.stmtNum) {
+        <app-card>
+          <p class="sh-card__text">{{ s.text }}</p>
+          <p class="sh-card__score">{{ s.clientPct }}%</p>
+          <p class="sh-card__label">Statement score</p>
+          <p class="sh-card__comparison">{{ deltaText(s.delta) }} vs benchmark</p>
+          <app-score-bar
+            class="sh-card__bar"
+            [companyScore]="s.clientPct"
+            [benchmarkScore]="s.benchmarkPct"
+          />
+        </app-card>
+      }
+    </div>
+  } @else {
+    <p class="sh-section__empty">No statements to show.</p>
+  }
+</section>
