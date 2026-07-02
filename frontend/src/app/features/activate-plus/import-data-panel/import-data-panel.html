@@ -1,10 +1,12 @@
-<div class="import-panel">
+<div class="import-panel" [class.import-panel--compact]="compact()">
   <header class="import-panel__head">
-    <h2 class="import-panel__title">Import data</h2>
-    <p class="import-panel__hint">
-      Choose the two workbooks Activate+ needs. Files stay in your browser — nothing is uploaded or
-      read yet.
-    </p>
+    <h2 class="import-panel__title">{{ compact() ? 'Imported data' : 'Import data' }}</h2>
+    @if (!compact()) {
+      <p class="import-panel__hint">
+        Choose the two workbooks Activate+ needs. Files stay in your browser — nothing is uploaded or
+        read yet.
+      </p>
+    }
   </header>
 
   <div class="import-panel__slots">
@@ -37,7 +39,7 @@
       [loading]="parsing()"
       (click)="startImport.emit()"
     >
-      <app-icon name="upload" [size]="16" /> Import workbooks
+      <app-icon name="upload" [size]="16" /> {{ compact() ? 'Change data' : 'Import workbooks' }}
     </app-button>
   </div>
 </div>

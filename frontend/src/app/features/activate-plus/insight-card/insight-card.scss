@@ -20,13 +20,30 @@
   color: var(--text-primary);
 }
 
+// Clarifies that the big number above is the dimension average.
+.insight__score-label {
+  margin-top: 2px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
 .insight__top-label {
-  margin-top: $space-3;
+  margin-top: $space-4;
   font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--text-muted);
+}
+
+// The Top achievement statement's OWN client score (distinct from the dimension score).
+.insight__top-score {
+  margin-top: 2px;
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
 }
 
 .insight__top-statement {

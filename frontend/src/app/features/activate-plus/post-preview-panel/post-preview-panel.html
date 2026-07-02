@@ -12,5 +12,5 @@
 
   <app-generated-post-content [text]="preview().body" [hashtags]="preview().hashtags" />
 
-  <app-preview-actions statusLabel="Pending Approval" (create)="create.emit()" />
+  <app-preview-actions (create)="create.emit()" />
 </div>

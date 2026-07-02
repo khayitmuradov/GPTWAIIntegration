@@ -4,20 +4,22 @@
   }
 
   @if (statements().length) {
-    <ul class="sh-list">
+    <!-- Same 2-col card grid as the Dimensions tab. -->
+    <div class="sh-grid">
       @for (s of statements(); track s.stmtNum) {
-        <li class="sh-item">
-          <span class="sh-item__client">{{ s.clientPct }}%</span>
-          <div class="sh-item__body">
-            <p class="sh-item__text">{{ s.text }}</p>
-            <span class="sh-item__bench">Benchmark {{ s.benchmarkPct }}%</span>
-          </div>
-          <span class="sh-item__delta" [class]="'sh-item__delta--' + tone(s.delta)">
-            {{ deltaText(s.delta) }}
-          </span>
-        </li>
+        <app-card>
+          <p class="sh-card__text">{{ s.text }}</p>
+          <p class="sh-card__score">{{ s.clientPct }}%</p>
+          <p class="sh-card__label">Statement score</p>
+          <p class="sh-card__comparison">{{ deltaText(s.delta) }} vs benchmark</p>
+          <app-score-bar
+            class="sh-card__bar"
+            [companyScore]="s.clientPct"
+            [benchmarkScore]="s.benchmarkPct"
+          />
+        </app-card>
       }
-    </ul>
+    </div>
   } @else {
     <p class="sh-section__empty">No statements to show.</p>
   }

@@ -1,15 +1,19 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { Card } from '../../../shared/ui/card/card';
+import { ScoreBar } from '../score-bar/score-bar';
 import { StatementScore } from '../calculation/statement-score-builder';
-import { DeltaTone, deltaTone, formatDelta } from './delta-format';
+import { formatDelta } from './delta-format';
 
 /**
- * One statement-highlight section: a heading plus a ranked list of statements
- * (already ordered by the builder). Presentational only — renders its own list
- * and delegates delta formatting to the shared helper.
+ * One statement-highlight section: a heading plus a grid of statement cards
+ * (already ordered by the builder). Uses the same card + score-bar surface as
+ * the Dimension cards so Top statements / Gaps match the Dimensions layout.
+ * Presentational only.
  */
 @Component({
   selector: 'app-statement-highlight-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [Card, ScoreBar],
   templateUrl: './statement-highlight-section.html',
   styleUrl: './statement-highlight-section.scss',
 })
@@ -20,9 +24,5 @@ export class StatementHighlightSection {
 
   protected deltaText(delta: number): string {
     return formatDelta(delta);
-  }
-
-  protected tone(delta: number): DeltaTone {
-    return deltaTone(delta);
   }
 }

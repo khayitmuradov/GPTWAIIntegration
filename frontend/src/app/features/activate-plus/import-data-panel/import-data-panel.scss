@@ -15,6 +15,20 @@
   box-shadow: var(--shadow-sm);
 }
 
+// Compact "Imported data" card shown above the results after import.
+.import-panel--compact {
+  gap: $space-3;
+  padding: $space-4;
+
+  .import-panel__title {
+    font-size: 0.9rem;
+  }
+
+  .import-panel__slots {
+    gap: $space-3;
+  }
+}
+
 .import-panel__head {
   display: flex;
   flex-direction: column;
@@ -36,11 +50,13 @@
 
 .import-panel__slots {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  // minmax(0, …) lets each slot shrink so the filename ellipsizes instead of
+  // pushing the field outside the card.
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: $space-5;
 
   @include down($bp-md) {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

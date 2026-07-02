@@ -33,6 +33,8 @@ export class ImportDataPanel {
   readonly parsing = input(false);
   /** True once both workbooks have been parsed + structurally validated. */
   readonly parsed = input(false);
+  /** Compact "Imported data" card shown alongside the results (post-import). */
+  readonly compact = input(false);
 
   /** Emitted whenever a slot is picked or cleared. */
   readonly workbookChange = output<WorkbookSelection>();

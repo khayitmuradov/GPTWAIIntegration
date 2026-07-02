@@ -5,28 +5,30 @@
   display: block;
 }
 
-// Import Data action bar + revealed panel.
-.activate-plus__toolbar {
-  display: flex;
-  justify-content: flex-end;
-  margin: $space-4 0;
-}
-
+// Import card: full-width compact card above the results (or the empty state).
 .activate-plus__import {
   display: block;
   margin-bottom: $space-6;
 }
 
-// Two-column workspace: left (data) | right (preview). Collapses to a single
-// stacked column on tablet/mobile, mirroring the Compare page's responsive grid.
+// Empty state (pre-import): centre the full upload panel, wide enough for the
+// two workbook fields (with Replace/Remove) to sit side by side comfortably.
+.activate-plus__import--empty {
+  max-width: 880px;
+  margin: $space-8 auto 0;
+}
+
+// Two-column workspace: wider left (data) | narrower right (preview). minmax(0,…)
+// keeps the columns from overflowing when content can't shrink. Collapses to a
+// single stacked column on tablet/mobile.
 .activate-plus__body {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
   gap: $space-6;
   align-items: start;
 
   @include down($bp-lg) {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   @include down($bp-md) {

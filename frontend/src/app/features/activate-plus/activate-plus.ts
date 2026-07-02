@@ -32,8 +32,6 @@ import {
 } from './import/workbook.models';
 import { WorkspaceStore } from '../../core/services/workspace-store';
 import { ToastService } from '../../core/services/toast.service';
-import { Button } from '../../shared/ui/button/button';
-import { Icon } from '../../shared/ui/icon/icon';
 
 /**
  * Dimension-card source. When false (Phase 11.1), the cards show the client's
@@ -54,7 +52,7 @@ const PROTOTYPE_MODE = false;
 @Component({
   selector: 'app-activate-plus',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TrustIndexPanel, PostPreviewPanel, ImportDataPanel, Button, Icon],
+  imports: [TrustIndexPanel, PostPreviewPanel, ImportDataPanel],
   templateUrl: './activate-plus.html',
   styleUrl: './activate-plus.scss',
 })
@@ -68,8 +66,6 @@ export class ActivatePlus {
   private readonly selectedId = signal(ACTIVATE_PLUS_SUGGESTIONS[0].id);
 
   // ----- Import Data flow (Phase 7.2: read + structurally validate workbooks) -----
-  /** Whether the Import Data panel is open. */
-  protected readonly importOpen = signal(false);
   /** Selected workbooks, held in memory only. */
   protected readonly trustIndexFile = signal<File | null>(null);
   protected readonly benchmarkFile = signal<File | null>(null);
@@ -167,11 +163,6 @@ export class ActivatePlus {
 
   protected select(id: string): void {
     this.selectedId.set(id);
-  }
-
-  /** Toggle the Import Data panel open/closed. */
-  protected toggleImport(): void {
-    this.importOpen.update((open) => !open);
   }
 
   /**

@@ -1,12 +1,5 @@
 <div class="actions">
-  <app-badge tone="warning" [dot]="true">{{ statusLabel() }}</app-badge>
-
-  <div class="actions__buttons">
-    <app-button variant="secondary" [disabled]="true">
-      <app-icon name="edit" [size]="16" /> Edit
-    </app-button>
-    <app-button variant="primary" (click)="create.emit()">
-      <app-icon name="sparkles" [size]="16" /> Create Content
-    </app-button>
-  </div>
+  <app-button variant="primary" (click)="create.emit()">
+    <app-icon name="sparkles" [size]="16" /> Create Content
+  </app-button>
 </div>

@@ -1,10 +1,7 @@
 <app-card>
   <p class="insight__title">{{ title() }}</p>
   <p class="insight__score">{{ companyScore() }}%</p>
-  @if (topStatement(); as top) {
-    <p class="insight__top-label">Top achievement</p>
-    <p class="insight__top-statement">“{{ top.text }}”</p>
-  }
+  <p class="insight__score-label">Dimension score</p>
   @if (comparison()) {
     <p class="insight__comparison">{{ comparison() }}</p>
   }
@@ -14,4 +11,9 @@
     [benchmarkScore]="benchmarkScore()"
     [color]="color()"
   />
+  @if (topStatement(); as top) {
+    <p class="insight__top-label">Top achievement</p>
+    <p class="insight__top-score">{{ top.clientPct }}%</p>
+    <p class="insight__top-statement">{{ top.text }}</p>
+  }
 </app-card>
