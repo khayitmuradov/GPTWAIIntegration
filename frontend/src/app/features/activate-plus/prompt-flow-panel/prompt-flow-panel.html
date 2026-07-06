@@ -1,0 +1,52 @@
+<div class="prompt-flow">
+  <h2 class="prompt-flow__heading">Prompt Generation</h2>
+
+  @if (completed()) {
+    <!-- Completion state — answers stay in the store; nothing is generated yet. -->
+    <div class="prompt-flow__done">
+      <app-icon name="check" [size]="20" />
+      <p class="prompt-flow__done-title">Questionnaire completed</p>
+      <p class="prompt-flow__done-note">
+        Your {{ stepCount() }} answers are saved. Prompt generation comes in a later step.
+      </p>
+    </div>
+  } @else if (question(); as q) {
+    <p class="prompt-flow__progress">Question {{ stepNumber() }} of {{ stepCount() }}</p>
+    <h3 class="prompt-flow__question">{{ q.question }}</h3>
+
+    <ul class="prompt-flow__options" role="radiogroup" [attr.aria-label]="q.question">
+      @for (opt of q.options; track opt.id) {
+        <li>
+          <button
+            type="button"
+            class="prompt-flow__option"
+            role="radio"
+            [class.selected]="isSelected(opt.id)"
+            [attr.aria-checked]="isSelected(opt.id)"
+            (click)="selectOption.emit(opt.id)"
+          >
+            <span class="prompt-flow__option-label">{{ opt.label }}</span>
+            @if (isSelected(opt.id)) {
+              <app-icon name="check" [size]="16" />
+            }
+          </button>
+        </li>
+      }
+    </ul>
+
+    <div class="prompt-flow__nav">
+      <app-button variant="secondary" [disabled]="isFirst()" (click)="back.emit()">
+        Back
+      </app-button>
+      @if (isLast()) {
+        <app-button variant="primary" [disabled]="!canProceed()" (click)="finish.emit()">
+          Finish
+        </app-button>
+      } @else {
+        <app-button variant="primary" [disabled]="!canProceed()" (click)="next.emit()">
+          Next
+        </app-button>
+      }
+    </div>
+  }
+</div>

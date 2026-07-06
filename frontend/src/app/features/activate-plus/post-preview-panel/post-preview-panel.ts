@@ -1,27 +1,21 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
-import { SocialPreviewCard } from '../social-preview-card/social-preview-card';
-import { GeneratedPostContent } from '../generated-post-content/generated-post-content';
+import { ChangeDetectionStrategy, Component, output } from '@angular/core';
 import { PreviewActions } from '../preview-actions/preview-actions';
-import { CompanyProfile, GeneratedPreview } from '../activate-plus.models';
 
 /**
- * Right-column presentational container. Renders the preview for the company +
- * generated content it is given. Holds no data of its own.
+ * Right-column actions panel. Presents the prompt-generation entry points for
+ * the selected suggestion ("Create Prompt" / "Create Content"). Holds no data of
+ * its own; the page owns both flows.
  */
 @Component({
   selector: 'app-post-preview-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SocialPreviewCard, GeneratedPostContent, PreviewActions],
+  imports: [PreviewActions],
   templateUrl: './post-preview-panel.html',
   styleUrl: './post-preview-panel.scss',
 })
 export class PostPreviewPanel {
-  /** Company/brand context for the preview. */
-  readonly company = input.required<CompanyProfile>();
-  /** Generated content to preview. */
-  readonly preview = input.required<GeneratedPreview>();
-  /** Benchmark name shown on the social card (optional; empty in placeholder mode). */
-  readonly benchmarkLabel = input<string>('');
   /** Bubbles the "Create Content" click up to the page (which seeds + navigates). */
   readonly create = output<void>();
+  /** Bubbles the "Create Prompt" click up to the page (which starts prompt generation). */
+  readonly createPrompt = output<void>();
 }

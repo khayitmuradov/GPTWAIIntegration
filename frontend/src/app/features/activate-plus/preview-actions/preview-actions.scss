@@ -7,4 +7,6 @@
 .actions {
   display: flex;
   justify-content: flex-end;
+  gap: $space-3;
+  flex-wrap: wrap;
 }

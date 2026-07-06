@@ -3,8 +3,9 @@ import { Button } from '../../../shared/ui/button/button';
 import { Icon } from '../../../shared/ui/icon/icon';
 
 /**
- * Action bar: a single "Create Content" button that hands the selected
- * suggestion off to Create Post.
+ * Action bar for the selected suggestion: "Create Prompt" (starts the AI
+ * prompt-generation flow) and "Create Content" (hands the suggestion off to
+ * Create Post). Presentational — it only emits; the page owns both flows.
  */
 @Component({
   selector: 'app-preview-actions',
@@ -16,4 +17,6 @@ import { Icon } from '../../../shared/ui/icon/icon';
 export class PreviewActions {
   /** Emitted when the user clicks "Create Content"; bubbles up to launch Create Post. */
   readonly create = output<void>();
+  /** Emitted when the user clicks "Create Prompt"; bubbles up to start prompt generation. */
+  readonly createPrompt = output<void>();
 }

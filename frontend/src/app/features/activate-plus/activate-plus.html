@@ -27,13 +27,27 @@
         (selectSuggestion)="store.select($event)"
       />
 
-      <!-- Right: preview of the selected suggestion. -->
-      <app-post-preview-panel
-        [company]="store.vm().company"
-        [preview]="store.vm().selectedSuggestion.preview"
-        [benchmarkLabel]="store.benchmarkLabel()"
-        (create)="createContent()"
-      />
+      <!-- Right: prompt-generation questionnaire once started, else the actions. -->
+      @if (store.promptStarted()) {
+        <app-prompt-flow-panel
+          [question]="store.promptCurrentQuestion()"
+          [stepIndex]="store.promptStepIndex()"
+          [stepCount]="store.promptStepCount()"
+          [selectedOptionId]="store.promptCurrentAnswer()"
+          [isFirst]="store.promptIsFirst()"
+          [isLast]="store.promptIsLast()"
+          [completed]="store.promptCompleted()"
+          (selectOption)="store.answerCurrentQuestion($event)"
+          (back)="store.promptBack()"
+          (next)="store.promptNext()"
+          (finish)="store.finishPrompt()"
+        />
+      } @else {
+        <app-post-preview-panel
+          (create)="createContent()"
+          (createPrompt)="store.startPromptGeneration()"
+        />
+      }
     </div>
   }
 </div>

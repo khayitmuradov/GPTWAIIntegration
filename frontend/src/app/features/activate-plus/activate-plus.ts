@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { TrustIndexPanel } from './trust-index-panel/trust-index-panel';
 import { PostPreviewPanel } from './post-preview-panel/post-preview-panel';
+import { PromptFlowPanel } from './prompt-flow-panel/prompt-flow-panel';
 import { ImportDataPanel } from './import-data-panel/import-data-panel';
 import { ActivatePlusStore } from './activate-plus.store';
 import { WorkspaceStore } from '../../core/services/workspace-store';
@@ -17,7 +18,7 @@ import { WorkspaceStore } from '../../core/services/workspace-store';
 @Component({
   selector: 'app-activate-plus',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TrustIndexPanel, PostPreviewPanel, ImportDataPanel],
+  imports: [TrustIndexPanel, PostPreviewPanel, PromptFlowPanel, ImportDataPanel],
   templateUrl: './activate-plus.html',
   styleUrl: './activate-plus.scss',
 })

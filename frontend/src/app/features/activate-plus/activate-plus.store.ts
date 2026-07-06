@@ -24,6 +24,8 @@ import {
   ParsedTrustIndexWorkbook,
 } from './import/workbook.models';
 import { WorkbookSelection } from './import-data-panel/import-data-panel';
+import { PromptAnswers, PromptQuestion } from './prompt-generation.models';
+import { SAMPLE_PROMPT_QUESTIONS } from './prompt-generation.data';
 import { ToastService } from '../../core/services/toast.service';
 
 /**
@@ -72,6 +74,40 @@ export class ActivatePlusStore {
   readonly displayInsights = signal<TrustInsight[] | null>(null);
   /** Currently selected suggestion (defaults to the first). */
   private readonly selectedId = signal(ACTIVATE_PLUS_SUGGESTIONS[0].id);
+
+  // ----- AI Prompt Generation (skeleton; no AI/backend yet) -----
+  /** True once the user has started the prompt-generation flow. */
+  readonly promptStarted = signal(false);
+  /** True while questions / the prompt are being produced (future async work). */
+  readonly promptLoading = signal(false);
+  /** The generation-ready prompt, or null until produced. */
+  readonly generatedPrompt = signal<string | null>(null);
+  /** Clarifying questions to ask (empty until a future phase populates them). */
+  readonly promptQuestions = signal<PromptQuestion[]>([]);
+  /** The user's answers, keyed by question id → chosen option id. */
+  readonly promptAnswers = signal<PromptAnswers>({});
+  /** Index of the question currently shown (0-based). */
+  readonly promptStepIndex = signal(0);
+  /** True once the user has finished the questionnaire (answers kept). */
+  readonly promptCompleted = signal(false);
+
+  /** The question currently shown, or null when there are none. */
+  readonly promptCurrentQuestion = computed<PromptQuestion | null>(
+    () => this.promptQuestions()[this.promptStepIndex()] ?? null,
+  );
+  /** Total number of questions. */
+  readonly promptStepCount = computed(() => this.promptQuestions().length);
+  /** The chosen option id for the current question, or null if unanswered. */
+  readonly promptCurrentAnswer = computed<string | null>(() => {
+    const question = this.promptCurrentQuestion();
+    return question ? this.promptAnswers()[question.id] ?? null : null;
+  });
+  /** True on the first question. */
+  readonly promptIsFirst = computed(() => this.promptStepIndex() === 0);
+  /** True on the last question. */
+  readonly promptIsLast = computed(
+    () => this.promptStepIndex() === this.promptStepCount() - 1,
+  );
 
   // ----- Derived state (pure) -----
   /** Both workbooks parsed successfully. */
@@ -144,6 +180,49 @@ export class ActivatePlusStore {
   // ----- Commands -----
   select(id: string): void {
     this.selectedId.set(id);
+  }
+
+  /**
+   * Begin the AI prompt-generation flow: show the questionnaire (currently the
+   * hardcoded sample questions) from the first step. No dialog, no backend, no
+   * generation — a later phase sources the questions and produces the prompt.
+   */
+  startPromptGeneration(): void {
+    this.promptStarted.set(true);
+    this.promptLoading.set(false);
+    this.generatedPrompt.set(null);
+    this.promptQuestions.set(SAMPLE_PROMPT_QUESTIONS);
+    this.promptAnswers.set({});
+    this.promptStepIndex.set(0);
+    this.promptCompleted.set(false);
+  }
+
+  /** Record the chosen option for the question currently shown. */
+  answerCurrentQuestion(optionId: string): void {
+    const question = this.promptCurrentQuestion();
+    if (!question) return;
+    this.promptAnswers.update((answers) => ({ ...answers, [question.id]: optionId }));
+  }
+
+  /** Advance to the next question (requires the current one to be answered). */
+  promptNext(): void {
+    if (this.promptIsLast() || !this.promptCurrentAnswer()) return;
+    this.promptStepIndex.update((i) => i + 1);
+  }
+
+  /** Go back to the previous question. */
+  promptBack(): void {
+    if (this.promptIsFirst()) return;
+    this.promptStepIndex.update((i) => i - 1);
+  }
+
+  /**
+   * Finish the questionnaire: mark it completed and keep the answers. Only valid
+   * on the final, answered question. Deliberately generates nothing yet.
+   */
+  finishPrompt(): void {
+    if (!this.promptIsLast() || !this.promptCurrentAnswer()) return;
+    this.promptCompleted.set(true);
   }
 
   /**
@@ -229,6 +308,13 @@ export class ActivatePlusStore {
     this.benchmarkWorkbook.set(null);
     this.displayInsights.set(null);
     this.selectedId.set(ACTIVATE_PLUS_SUGGESTIONS[0].id);
+    this.promptStarted.set(false);
+    this.promptLoading.set(false);
+    this.generatedPrompt.set(null);
+    this.promptQuestions.set([]);
+    this.promptAnswers.set({});
+    this.promptStepIndex.set(0);
+    this.promptCompleted.set(false);
   }
 
   private isXlsx(file: File): boolean {
