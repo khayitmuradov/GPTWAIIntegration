@@ -74,6 +74,11 @@
   justify-content: space-between;
   gap: $space-3;
   margin-top: $space-2;
+
+  // Single trailing action (e.g. "Create Post" under the generated prompt).
+  &--end {
+    justify-content: flex-end;
+  }
 }
 
 .prompt-flow__loading {

@@ -38,6 +38,8 @@ export class PromptFlowPanel {
   readonly back = output<void>();
   readonly next = output<void>();
   readonly finish = output<void>();
+  /** Emitted from the generated-prompt view to hand the prompt off to Create Post. */
+  readonly createPost = output<void>();
 
   /** 1-based step for the progress line ("Question 2 of 4"). */
   protected readonly stepNumber = computed(() => this.stepIndex() + 1);

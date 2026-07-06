@@ -15,6 +15,12 @@
       </p>
       <p class="prompt-flow__result-text">{{ prompt }}</p>
     </div>
+
+    <div class="prompt-flow__nav prompt-flow__nav--end">
+      <app-button variant="primary" (click)="createPost.emit()">
+        <app-icon name="sparkles" [size]="16" /> Create Post
+      </app-button>
+    </div>
   } @else if (question(); as q) {
     <p class="prompt-flow__progress">Question {{ stepNumber() }} of {{ stepCount() }}</p>
     <h3 class="prompt-flow__question">{{ q.question }}</h3>
