@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { Button } from '../../../shared/ui/button/button';
 import { Icon } from '../../../shared/ui/icon/icon';
+import { Spinner } from '../../../shared/ui/spinner/spinner';
 import { PromptQuestion } from '../prompt-generation.models';
 
 /**
@@ -13,7 +14,7 @@ import { PromptQuestion } from '../prompt-generation.models';
 @Component({
   selector: 'app-prompt-flow-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Button, Icon],
+  imports: [Button, Icon, Spinner],
   templateUrl: './prompt-flow-panel.html',
   styleUrl: './prompt-flow-panel.scss',
 })
@@ -27,7 +28,10 @@ export class PromptFlowPanel {
   readonly selectedOptionId = input<string | null>(null);
   readonly isFirst = input.required<boolean>();
   readonly isLast = input.required<boolean>();
-  readonly completed = input.required<boolean>();
+  /** True while the prompt is being generated (request in flight). */
+  readonly loading = input.required<boolean>();
+  /** The generated prompt, shown in place of the questionnaire once it arrives. */
+  readonly generatedPrompt = input<string | null>(null);
 
   /** Emits the chosen option id for the current question. */
   readonly selectOption = output<string>();

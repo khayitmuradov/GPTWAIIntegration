@@ -1,14 +1,19 @@
 <div class="prompt-flow">
   <h2 class="prompt-flow__heading">Prompt Generation</h2>
 
-  @if (completed()) {
-    <!-- Completion state — answers stay in the store; nothing is generated yet. -->
-    <div class="prompt-flow__done">
-      <app-icon name="check" [size]="20" />
-      <p class="prompt-flow__done-title">Questionnaire completed</p>
-      <p class="prompt-flow__done-note">
-        Your {{ stepCount() }} answers are saved. Prompt generation comes in a later step.
+  @if (loading()) {
+    <!-- Waiting for the backend to compose the prompt. -->
+    <div class="prompt-flow__loading">
+      <app-spinner [size]="22" />
+      <p class="prompt-flow__loading-note">Generating your prompt…</p>
+    </div>
+  } @else if (generatedPrompt(); as prompt) {
+    <!-- Generated prompt shown in place of the questionnaire. -->
+    <div class="prompt-flow__result">
+      <p class="prompt-flow__result-label">
+        <app-icon name="check" [size]="16" /> Generated prompt
       </p>
+      <p class="prompt-flow__result-text">{{ prompt }}</p>
     </div>
   } @else if (question(); as q) {
     <p class="prompt-flow__progress">Question {{ stepNumber() }} of {{ stepCount() }}</p>

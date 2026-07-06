@@ -26,6 +26,10 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 // Supabase Storage replaces local wwwroot file storage for generated media + uploads.
 builder.Services.AddScoped<SupabaseStorageService>();
 
+// Activate+ prompt generation — assembles a brief and delegates to the shared
+// OpenAiTextService. Scoped because it depends on the typed OpenAI HttpClient.
+builder.Services.AddScoped<PromptGenerationService>();
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowFrontend", policy =>
@@ -272,6 +276,32 @@ app.MapPost("/api/text/generate", async (
         GeneratedText: generatedText,
         ImageUrl: imageUrl));
 }).DisableAntiforgery();
+
+// Prompt generation — assembles a brief from Activate+ results + questionnaire
+// answers and asks OpenAI (shared OpenAiTextService) to write the downstream
+// generation prompt. No persistence. On failure: log + 500, no partial prompt.
+app.MapPost("/api/prompt/generate", async (
+    PromptGenerationRequest request,
+    PromptGenerationService promptService,
+    ILogger<PromptGenerationService> logger,
+    CancellationToken ct) =>
+{
+    if (request?.Context is null)
+        return Results.BadRequest("Activate+ context is required.");
+
+    try
+    {
+        var result = await promptService.GenerateAsync(request, ct);
+        return Results.Ok(result);
+    }
+    catch (Exception ex)
+    {
+        logger.LogError(ex, "Prompt generation failed.");
+        return Results.Problem(
+            detail: "Failed to generate the prompt.",
+            statusCode: StatusCodes.Status500InternalServerError);
+    }
+});
 
 // ---------------- Video (dual-provider: OpenAI Sora + NanoBanana Veo) ----------------
 app.MapPost("/api/videos/generate", async (

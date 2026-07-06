@@ -13,6 +13,7 @@ export const ENDPOINTS = {
   videoEdit: `${environment.apiUrl}/api/videos/edit`,
   videoHistory: `${environment.apiUrl}/api/videos/history`,
   socialPosts: `${environment.apiUrl}/api/social-posts`,
+  promptGenerate: `${environment.apiUrl}/api/prompt/generate`,
 } as const;
 
 /** Parameterized status-update endpoints (image vs text). */

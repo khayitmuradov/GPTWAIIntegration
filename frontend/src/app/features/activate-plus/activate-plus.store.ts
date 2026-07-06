@@ -9,7 +9,7 @@ import { buildActivatePlusBrief } from './activate-plus.brief';
 import { buildCompanyProfile } from './activate-plus.company';
 import { buildStatementSuggestedPosts } from './suggestions/statement-suggested-post-builder';
 import { ActivatePlusImportService } from './import/activate-plus-import.service';
-import { buildStatementScores } from './calculation/statement-score-builder';
+import { buildStatementScores, StatementScore } from './calculation/statement-score-builder';
 import { buildDimensionSummaries } from './calculation/dimension-summary-builder';
 import {
   buildStatementHighlights,
@@ -26,6 +26,12 @@ import {
 import { WorkbookSelection } from './import-data-panel/import-data-panel';
 import { PromptAnswers, PromptQuestion } from './prompt-generation.models';
 import { SAMPLE_PROMPT_QUESTIONS } from './prompt-generation.data';
+import { PromptApiService } from '../../core/api/prompt-api.service';
+import {
+  GeneratePromptRequest,
+  PromptQuestionAnswer,
+  PromptStatementEvidence,
+} from '../../core/models/prompt.models';
 import { ToastService } from '../../core/services/toast.service';
 
 /**
@@ -55,6 +61,7 @@ const PROTOTYPE_MODE = false;
 @Injectable({ providedIn: 'root' })
 export class ActivatePlusStore {
   private readonly importService = inject(ActivatePlusImportService);
+  private readonly promptApi = inject(PromptApiService);
   private readonly toast = inject(ToastService);
 
   // ----- Persistent state -----
@@ -217,12 +224,73 @@ export class ActivatePlusStore {
   }
 
   /**
-   * Finish the questionnaire: mark it completed and keep the answers. Only valid
-   * on the final, answered question. Deliberately generates nothing yet.
+   * Finish the questionnaire: send the calculated context + selected suggestion +
+   * answers to the backend, which returns the generation-ready prompt. Only valid
+   * on the final, answered question. Shows loading while the request is in flight;
+   * on success stores the prompt (the panel then shows it in place of the
+   * questionnaire) and marks the flow completed. No AI runs here — the prompt is
+   * composed server-side. Request errors are surfaced by the global interceptor.
    */
   finishPrompt(): void {
-    if (!this.promptIsLast() || !this.promptCurrentAnswer()) return;
-    this.promptCompleted.set(true);
+    if (!this.promptIsLast() || !this.promptCurrentAnswer() || this.promptLoading()) return;
+
+    this.promptLoading.set(true);
+    this.promptApi.generate(this.buildPromptRequest()).subscribe({
+      next: (response) => {
+        this.generatedPrompt.set(response.prompt);
+        this.promptCompleted.set(true);
+        this.promptLoading.set(false);
+      },
+      error: () => {
+        this.promptLoading.set(false); // toast handled by the global error interceptor
+      },
+    });
+  }
+
+  /** Assemble the prompt-generation request from the current calculated state + answers. */
+  private buildPromptRequest(): GeneratePromptRequest {
+    const vm = this.vm();
+    const highlights = this.statementHighlights();
+    const suggestion = vm.selectedSuggestion;
+    // The already-calculated dimension insight behind the selected suggestion
+    // (same resolution as buildBrief) — read straight from the view model, never recomputed.
+    const insight = vm.insights.find((i) => i.id === suggestion.insightId) ?? vm.insights[0];
+
+    const answers: PromptQuestionAnswer[] = this.promptQuestions().flatMap((question) => {
+      const optionId = this.promptAnswers()[question.id];
+      if (!optionId) return [];
+      const option = question.options.find((o) => o.id === optionId);
+      return [
+        {
+          questionId: question.id,
+          question: question.question,
+          optionId,
+          optionLabel: option?.label ?? optionId,
+        },
+      ];
+    });
+
+    const toEvidence = (list: StatementScore[]): PromptStatementEvidence[] =>
+      list.slice(0, 5).map((s) => ({ text: s.text, score: s.clientPct }));
+
+    return {
+      context: {
+        company: vm.company.name,
+        benchmarkLabel: this.benchmarkLabel() || null,
+        respondentCount: this.respondentCount(),
+        dimensionScore: insight?.companyScore ?? null,
+        comparisonText: insight?.comparisonText ?? null,
+        suggestion: {
+          title: suggestion.title,
+          category: suggestion.category ?? null,
+          headline: suggestion.preview.headline ?? null,
+          score: suggestion.preview.score ?? null,
+        },
+        strengths: toEvidence(highlights?.strongestStatements ?? []),
+        opportunities: toEvidence(highlights?.biggestOpportunities ?? []),
+      },
+      answers,
+    };
   }
 
   /**
