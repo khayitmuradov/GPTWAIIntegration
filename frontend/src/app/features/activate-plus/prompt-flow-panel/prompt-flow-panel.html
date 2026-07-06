@@ -5,7 +5,7 @@
     <!-- Waiting for the backend to compose the prompt. -->
     <div class="prompt-flow__loading">
       <app-spinner [size]="22" />
-      <p class="prompt-flow__loading-note">Generating your prompt…</p>
+      <p class="prompt-flow__loading-note">{{ loadingNote() }}</p>
     </div>
   } @else if (generatedPrompt(); as prompt) {
     <!-- Generated prompt shown in place of the questionnaire. -->

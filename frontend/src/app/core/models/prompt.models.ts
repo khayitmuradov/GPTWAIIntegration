@@ -50,3 +50,26 @@ export interface GeneratePromptRequest {
 export interface GeneratePromptResponse {
   prompt: string;
 }
+
+/** Request body for clarifying-question generation (same context, no answers yet). */
+export interface GenerateQuestionsRequest {
+  context: ActivatePlusPromptContext;
+}
+
+/** One answer option in a generated question (wire DTO; matches PromptQuestionOption). */
+export interface GeneratedQuestionOption {
+  id: string;
+  label: string;
+}
+
+/** One generated clarifying question (wire DTO; matches PromptQuestion). */
+export interface GeneratedQuestion {
+  id: string;
+  question: string;
+  options: GeneratedQuestionOption[];
+}
+
+/** Response body: the AI-generated clarifying questionnaire (exactly 4 questions). */
+export interface GenerateQuestionsResponse {
+  questions: GeneratedQuestion[];
+}

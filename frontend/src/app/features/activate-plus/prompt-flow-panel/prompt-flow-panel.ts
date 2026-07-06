@@ -45,6 +45,10 @@ export class PromptFlowPanel {
   protected readonly stepNumber = computed(() => this.stepIndex() + 1);
   /** Next / Finish are enabled only once an option is chosen. */
   protected readonly canProceed = computed(() => !!this.selectedOptionId());
+  /** Loading message: fetching questions (no questions yet) vs generating the prompt. */
+  protected readonly loadingNote = computed(() =>
+    this.stepCount() === 0 ? 'Preparing your questions…' : 'Generating your prompt…',
+  );
 
   protected isSelected(optionId: string): boolean {
     return this.selectedOptionId() === optionId;

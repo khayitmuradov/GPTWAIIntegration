@@ -52,14 +52,33 @@ public sealed class PromptGenerationService
     /// </summary>
     private static string BuildBrief(PromptGenerationRequest request)
     {
-        var context = request.Context;
         var answers = request.Answers ?? [];
-        var suggestion = context.Suggestion;
-
         var channel = LabelFor(answers, "content-type", "social media post");
         var tone = LabelFor(answers, "tone", "professional");
         var audience = LabelFor(answers, "audience", "employees");
         var goal = LabelFor(answers, "goal", "celebrate strengths");
+
+        var sb = new StringBuilder();
+        sb.Append(BuildContext(request.Context));
+        sb.AppendLine();
+        sb.AppendLine("Content brief:");
+        sb.AppendLine($"- Channel: {channel}");
+        sb.AppendLine($"- Tone: {tone}");
+        sb.AppendLine($"- Audience: {audience}");
+        sb.AppendLine($"- Goal: {goal}");
+
+        return sb.ToString();
+    }
+
+    /// <summary>
+    /// The compact "AI context" shared by prompt generation and question generation:
+    /// company, selected focus, dimension score + benchmark comparison, one top
+    /// achievement, and respondent count. Excludes the questionnaire answers. Reused by
+    /// QuestionGenerationService so both features frame the model with the same context.
+    /// </summary>
+    public static string BuildContext(ActivatePlusPromptContext context)
+    {
+        var suggestion = context.Suggestion;
 
         var sb = new StringBuilder();
         sb.AppendLine($"Company: {Fallback(context.Company, "the company")}");
@@ -102,13 +121,6 @@ public sealed class PromptGenerationService
             sb.AppendLine();
             sb.AppendLine($"Based on {count} employee responses.");
         }
-
-        sb.AppendLine();
-        sb.AppendLine("Content brief:");
-        sb.AppendLine($"- Channel: {channel}");
-        sb.AppendLine($"- Tone: {tone}");
-        sb.AppendLine($"- Audience: {audience}");
-        sb.AppendLine($"- Goal: {goal}");
 
         return sb.ToString();
     }

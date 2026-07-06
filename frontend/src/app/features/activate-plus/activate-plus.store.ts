@@ -28,6 +28,7 @@ import { PromptAnswers, PromptQuestion } from './prompt-generation.models';
 import { SAMPLE_PROMPT_QUESTIONS } from './prompt-generation.data';
 import { PromptApiService } from '../../core/api/prompt-api.service';
 import {
+  ActivatePlusPromptContext,
   GeneratePromptRequest,
   PromptQuestionAnswer,
   PromptStatementEvidence,
@@ -190,18 +191,33 @@ export class ActivatePlusStore {
   }
 
   /**
-   * Begin the AI prompt-generation flow: show the questionnaire (currently the
-   * hardcoded sample questions) from the first step. No dialog, no backend, no
-   * generation — a later phase sources the questions and produces the prompt.
+   * Begin the AI prompt-generation flow: fetch the clarifying questions from the
+   * backend (AI-generated from the compact Activate+ context), then show them from
+   * the first step. Shows loading while the request is in flight. If the request
+   * fails, falls back to the offline sample questions so the flow stays usable
+   * (the global interceptor surfaces the error).
    */
   startPromptGeneration(): void {
     this.promptStarted.set(true);
-    this.promptLoading.set(false);
     this.generatedPrompt.set(null);
-    this.promptQuestions.set(SAMPLE_PROMPT_QUESTIONS);
     this.promptAnswers.set({});
     this.promptStepIndex.set(0);
     this.promptCompleted.set(false);
+    this.promptQuestions.set([]);
+    this.promptLoading.set(true);
+
+    this.promptApi.generateQuestions({ context: this.buildContext() }).subscribe({
+      next: (response) => {
+        this.promptQuestions.set(
+          response.questions.length ? response.questions : SAMPLE_PROMPT_QUESTIONS,
+        );
+        this.promptLoading.set(false);
+      },
+      error: () => {
+        this.promptQuestions.set(SAMPLE_PROMPT_QUESTIONS); // offline fallback; interceptor toasts
+        this.promptLoading.set(false);
+      },
+    });
   }
 
   /** Record the chosen option for the question currently shown. */
@@ -247,8 +263,12 @@ export class ActivatePlusStore {
     });
   }
 
-  /** Assemble the prompt-generation request from the current calculated state + answers. */
-  private buildPromptRequest(): GeneratePromptRequest {
+  /**
+   * The compact Activate+ context sent to the backend for BOTH question generation
+   * and prompt generation. Reads straight from the view model + already-calculated
+   * insight/highlights — nothing is recomputed here.
+   */
+  private buildContext(): ActivatePlusPromptContext {
     const vm = this.vm();
     const highlights = this.statementHighlights();
     const suggestion = vm.selectedSuggestion;
@@ -256,6 +276,28 @@ export class ActivatePlusStore {
     // (same resolution as buildBrief) — read straight from the view model, never recomputed.
     const insight = vm.insights.find((i) => i.id === suggestion.insightId) ?? vm.insights[0];
 
+    const toEvidence = (list: StatementScore[]): PromptStatementEvidence[] =>
+      list.slice(0, 5).map((s) => ({ text: s.text, score: s.clientPct }));
+
+    return {
+      company: vm.company.name,
+      benchmarkLabel: this.benchmarkLabel() || null,
+      respondentCount: this.respondentCount(),
+      dimensionScore: insight?.companyScore ?? null,
+      comparisonText: insight?.comparisonText ?? null,
+      suggestion: {
+        title: suggestion.title,
+        category: suggestion.category ?? null,
+        headline: suggestion.preview.headline ?? null,
+        score: suggestion.preview.score ?? null,
+      },
+      strengths: toEvidence(highlights?.strongestStatements ?? []),
+      opportunities: toEvidence(highlights?.biggestOpportunities ?? []),
+    };
+  }
+
+  /** Assemble the prompt-generation request from the shared context + the answers. */
+  private buildPromptRequest(): GeneratePromptRequest {
     const answers: PromptQuestionAnswer[] = this.promptQuestions().flatMap((question) => {
       const optionId = this.promptAnswers()[question.id];
       if (!optionId) return [];
@@ -270,27 +312,7 @@ export class ActivatePlusStore {
       ];
     });
 
-    const toEvidence = (list: StatementScore[]): PromptStatementEvidence[] =>
-      list.slice(0, 5).map((s) => ({ text: s.text, score: s.clientPct }));
-
-    return {
-      context: {
-        company: vm.company.name,
-        benchmarkLabel: this.benchmarkLabel() || null,
-        respondentCount: this.respondentCount(),
-        dimensionScore: insight?.companyScore ?? null,
-        comparisonText: insight?.comparisonText ?? null,
-        suggestion: {
-          title: suggestion.title,
-          category: suggestion.category ?? null,
-          headline: suggestion.preview.headline ?? null,
-          score: suggestion.preview.score ?? null,
-        },
-        strengths: toEvidence(highlights?.strongestStatements ?? []),
-        opportunities: toEvidence(highlights?.biggestOpportunities ?? []),
-      },
-      answers,
-    };
+    return { context: this.buildContext(), answers };
   }
 
   /**
