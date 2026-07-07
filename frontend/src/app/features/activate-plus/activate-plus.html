@@ -19,6 +19,7 @@
       <app-trust-index-panel
         [insights]="store.vm().insights"
         [suggestions]="store.vm().suggestions"
+        [suggestionAccents]="store.suggestionAccents()"
         [selectedId]="store.vm().selectedSuggestion.id"
         [highlights]="store.statementHighlights()"
         [companyName]="store.vm().company.name"

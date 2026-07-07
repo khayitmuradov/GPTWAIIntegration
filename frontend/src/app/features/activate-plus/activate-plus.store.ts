@@ -10,7 +10,10 @@ import { buildCompanyProfile } from './activate-plus.company';
 import { buildStatementSuggestedPosts } from './suggestions/statement-suggested-post-builder';
 import { ActivatePlusImportService } from './import/activate-plus-import.service';
 import { buildStatementScores, StatementScore } from './calculation/statement-score-builder';
-import { buildDimensionSummaries } from './calculation/dimension-summary-builder';
+import {
+  buildDimensionSummaries,
+  buildStatementDimensionMap,
+} from './calculation/dimension-summary-builder';
 import {
   buildStatementHighlights,
   StatementHighlights,
@@ -150,6 +153,32 @@ export class ActivatePlusStore {
     return highlights
       ? buildStatementSuggestedPosts(highlights, this.companyProfile(), this.benchmarkLabel())
       : null;
+  });
+
+  /**
+   * Suggestion id → its parent Trust Index dimension's accent colour. Resolves each
+   * suggestion's source statement to the Focus Area (dimension) it belongs to, then
+   * reuses that dimension's `insight.color` — the exact colour its card renders — so
+   * suggestions stay in sync with the dimension cards. Presentation only; the
+   * suggestion's insightId and prompt generation are untouched.
+   */
+  readonly suggestionAccents = computed<Record<string, string>>(() => {
+    const trust = this.trustIndexWorkbook();
+    const insights = this.displayInsights();
+    const suggestions = this.generatedSuggestions();
+    if (!trust || !insights || !suggestions) return {};
+
+    const dimensionByStatement = buildStatementDimensionMap(trust);
+    const colorById = new Map(insights.map((insight) => [insight.id, insight.color]));
+
+    const accents: Record<string, string> = {};
+    for (const post of suggestions) {
+      const stmtNum = post.statement?.stmtNum;
+      const dimensionId = stmtNum != null ? dimensionByStatement.get(stmtNum) : undefined;
+      const color = dimensionId ? colorById.get(dimensionId) : undefined;
+      if (color) accents[post.id] = color;
+    }
+    return accents;
   });
 
   /** Respondent count from the imported Organization sheet (null in placeholder mode). */

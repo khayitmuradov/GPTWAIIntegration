@@ -70,7 +70,7 @@
   }
 
   <app-suggested-posts-section>
-    @for (post of suggestions(); track post.id; let i = $index) {
+    @for (post of suggestions(); track post.id) {
       <button
         type="button"
         class="suggestion-btn"
@@ -79,7 +79,7 @@
       >
         <app-suggestion-item
           [title]="post.title"
-          [color]="suggestionColor(i)"
+          [color]="suggestionColor(post)"
           [selected]="isSelected(post.id)"
         />
       </button>

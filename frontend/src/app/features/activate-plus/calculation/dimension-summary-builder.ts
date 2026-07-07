@@ -16,8 +16,22 @@ import { TrustInsight } from '../activate-plus.models';
 import { StatementScore } from './statement-score-builder';
 import { average, buildTextToSurveyNumber, normalizeStatementText } from './trust-index-calculator';
 
-/** Deterministic accent palette for composites (cycled by order). */
-const COMPOSITE_COLORS = ['#17926a', '#ff1628', '#f5a524', '#2f6fed', '#8b5cf6', '#0ea5e9'];
+/**
+ * Permanent accent colour per GPTW dimension, keyed by (lower-cased) name so each
+ * of the five dimensions always renders its own unique colour. Everything that
+ * reads `insight.color` (dimension cards, score bars, suggestion accents) inherits
+ * these. Reuses the app's existing hues — no new palette introduced.
+ */
+const DIMENSION_PALETTE: Record<string, string> = {
+  credibility: '#ff1628', // red
+  respect: '#17926a', // green
+  fairness: '#8b5cf6', // purple
+  pride: '#2f6fed', // blue
+  camaraderie: '#f5a524', // orange
+};
+
+/** Fallback colours for any extra focus areas beyond the core five (cycled). */
+const FALLBACK_COLORS = ['#0ea5e9', '#14b8a6', '#ec4899', '#64748b', '#6366f1'];
 
 /**
  * Build one TrustInsight per Focus Area by averaging its statements'
@@ -32,7 +46,7 @@ export function buildDimensionSummaries(
   const textToSurveyNumber = buildTextToSurveyNumber(trustIndex);
 
   const insights: TrustInsight[] = [];
-  let colorIndex = 0;
+  let fallbackIndex = 0;
 
   for (const focusArea of trustIndex.focusAreas) {
     const title = cleanDimension(focusArea.dimension);
@@ -63,7 +77,9 @@ export function buildDimensionSummaries(
         benchmarkAverage === null
           ? 'No sector benchmark available'
           : comparisonText(companyScore - benchmarkScore),
-      color: COMPOSITE_COLORS[colorIndex++ % COMPOSITE_COLORS.length],
+      color:
+        DIMENSION_PALETTE[title.toLowerCase()] ??
+        FALLBACK_COLORS[fallbackIndex++ % FALLBACK_COLORS.length],
       // Top achievement: the dimension's highest client-scoring statement,
       // taken from the scores already matched above (no extra calculation).
       topStatement: topByClientPct(matched),
@@ -71,6 +87,34 @@ export function buildDimensionSummaries(
   }
 
   return insights;
+}
+
+/**
+ * Map each statement (by survey number) to the id of the Trust Index dimension
+ * (Focus Area) it belongs to — the SAME ids buildDimensionSummaries assigns to its
+ * TrustInsights. Lets statement-driven suggestions resolve their parent dimension
+ * (and thus inherit its colour). Pure; reuses the Focus Area → survey-number
+ * resolution. No percentages are computed here.
+ */
+export function buildStatementDimensionMap(
+  trustIndex: ParsedTrustIndexWorkbook,
+): Map<number, string> {
+  const textToSurveyNumber = buildTextToSurveyNumber(trustIndex);
+  const dimensionByStatement = new Map<number, string>();
+
+  for (const focusArea of trustIndex.focusAreas) {
+    const title = cleanDimension(focusArea.dimension);
+    if (title === '') continue;
+    const id = slug(title);
+    for (const text of focusArea.statementTexts) {
+      const surveyNumber = textToSurveyNumber.get(normalizeStatementText(text));
+      if (surveyNumber !== undefined && !dimensionByStatement.has(surveyNumber)) {
+        dimensionByStatement.set(surveyNumber, id);
+      }
+    }
+  }
+
+  return dimensionByStatement;
 }
 
 /** The statement with the highest client %; ties keep the earliest (deterministic). */
