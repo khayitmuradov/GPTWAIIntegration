@@ -33,8 +33,9 @@ builder.Services.AddScoped<PromptGenerationService>();
 // Activate+ clarifying questions — reuses the same compact context + OpenAiTextService.
 builder.Services.AddScoped<QuestionGenerationService>();
 
-// Brand Guidelines — a single PDF stored locally (Phase 1: no DB, no parsing, no AI).
+// Brand Guidelines — a single PDF stored locally, with raw text extracted on upload.
 builder.Services.AddSingleton<BrandGuidelinesStorageService>();
+builder.Services.AddSingleton<PdfTextExtractor>();
 
 builder.Services.AddCors(options =>
 {
@@ -335,11 +336,13 @@ app.MapPost("/api/prompt/questions", async (
     }
 });
 
-// ---------------- Brand Guidelines (single local PDF; no DB, no parsing, no AI) ----------------
-// Upload (replaces any existing PDF); returns metadata only.
+// ---------------- Brand Guidelines (single local PDF + extracted text; no DB, no AI) ----------------
+// Upload (replaces any existing PDF + its text); extracts selectable text; returns metadata.
 app.MapPost("/api/brand-guidelines/upload", async (
     IFormFile file,
     BrandGuidelinesStorageService storage,
+    PdfTextExtractor extractor,
+    ILogger<PdfTextExtractor> logger,
     CancellationToken ct) =>
 {
     if (file is null || file.Length == 0)
@@ -354,7 +357,33 @@ app.MapPost("/api/brand-guidelines/upload", async (
     if (!isPdf)
         return Results.BadRequest("Only PDF files are accepted.");
 
-    var metadata = await storage.SaveAsync(file, ct);
+    // Read once; reused for both text extraction and storage.
+    byte[] pdfBytes;
+    await using (var buffer = new MemoryStream())
+    {
+        await file.CopyToAsync(buffer, ct);
+        pdfBytes = buffer.ToArray();
+    }
+
+    // Extract selectable text BEFORE saving, so an unreadable or image-only PDF
+    // leaves any existing brand guidelines untouched.
+    string extractedText;
+    try
+    {
+        extractedText = extractor.Extract(pdfBytes);
+    }
+    catch (Exception ex)
+    {
+        logger.LogError(ex, "Brand guidelines PDF could not be read.");
+        return Results.BadRequest("The PDF could not be read. Please upload a valid PDF.");
+    }
+
+    if (string.IsNullOrWhiteSpace(extractedText))
+        return Results.BadRequest(
+            "This PDF has no selectable text — it appears to be image-only/scanned. "
+            + "OCR is not supported in the MVP; please upload a text-based PDF.");
+
+    var metadata = await storage.SaveAsync(pdfBytes, file.FileName, extractedText, ct);
     return Results.Ok(metadata);
 }).DisableAntiforgery();
 

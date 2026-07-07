@@ -3,12 +3,12 @@ using GPTW.Plus.Api.Models;
 namespace GPTW.Plus.Api.Services;
 
 /// <summary>
-/// Stores a SINGLE Brand Guidelines PDF on the local filesystem.
+/// Stores a SINGLE Brand Guidelines PDF on the local filesystem, plus its
+/// extracted-text sidecar (Phase 2).
 ///
-/// Phase 1 MVP: storage only — no database, no PDF parsing, no AI, no background
-/// work. A new upload replaces the previous file (the folder holds at most one
-/// PDF), and the filesystem is the source of truth: metadata is derived from the
-/// stored file rather than persisted separately.
+/// No database, no AI, no background work. A new upload replaces the previous
+/// pair (the folder holds at most one PDF and its .txt), and the filesystem is
+/// the source of truth: metadata is derived from the stored PDF.
 /// </summary>
 public sealed class BrandGuidelinesStorageService
 {
@@ -25,40 +25,48 @@ public sealed class BrandGuidelinesStorageService
     /// <summary>The stored PDF's metadata, or null when none is stored.</summary>
     public BrandGuidelinesMetadata? Get()
     {
-        var path = CurrentFile();
+        var path = CurrentPdf();
         if (path is null) return null;
         return new BrandGuidelinesMetadata(Path.GetFileName(path), File.GetLastWriteTimeUtc(path));
     }
 
     /// <summary>
-    /// Save the uploaded PDF, replacing any existing one. The caller validates the
-    /// file (single .pdf, size); this only persists it.
+    /// Save the uploaded PDF plus its extracted text, replacing any existing pair.
+    /// The caller validates the file (single .pdf, size) and extracts the text; this
+    /// only persists them side by side (e.g. brand-guidelines.pdf + brand-guidelines.txt).
     /// </summary>
-    public async Task<BrandGuidelinesMetadata> SaveAsync(IFormFile file, CancellationToken ct)
+    public async Task<BrandGuidelinesMetadata> SaveAsync(
+        byte[] pdfBytes,
+        string? originalFileName,
+        string extractedText,
+        CancellationToken ct)
     {
         Directory.CreateDirectory(directory);
-        ClearFiles();
+        ClearFiles(); // drop the previous PDF + its extracted text
 
-        var fileName = SafeFileName(file.FileName);
-        var path = Path.Combine(directory, fileName);
+        var fileName = SafeFileName(originalFileName);
+        var pdfPath = Path.Combine(directory, fileName);
+        await File.WriteAllBytesAsync(pdfPath, pdfBytes, ct);
 
-        await using (var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None))
-        {
-            await file.CopyToAsync(stream, ct);
-        }
+        // Extracted text saved beside the PDF, e.g. brand-guidelines.txt.
+        var textPath = Path.ChangeExtension(pdfPath, ".txt");
+        await File.WriteAllTextAsync(textPath, extractedText, ct);
 
-        return new BrandGuidelinesMetadata(fileName, File.GetLastWriteTimeUtc(path));
+        return new BrandGuidelinesMetadata(fileName, File.GetLastWriteTimeUtc(pdfPath));
     }
 
-    /// <summary>Remove the stored PDF, if any.</summary>
+    /// <summary>Remove the stored PDF and its extracted text, if any.</summary>
     public void Delete() => ClearFiles();
 
-    /// <summary>The single stored file (any extension — only a PDF is ever written), or null.</summary>
-    private string? CurrentFile()
+    /// <summary>The stored PDF (i.e. the non-.txt file), or null when none.</summary>
+    private string? CurrentPdf()
     {
         if (!Directory.Exists(directory)) return null;
-        return Directory.EnumerateFiles(directory).FirstOrDefault();
+        return Directory.EnumerateFiles(directory).FirstOrDefault(path => !IsTextSidecar(path));
     }
+
+    private static bool IsTextSidecar(string path) =>
+        string.Equals(Path.GetExtension(path), ".txt", StringComparison.OrdinalIgnoreCase);
 
     private void ClearFiles()
     {
