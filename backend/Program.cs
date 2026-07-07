@@ -33,6 +33,9 @@ builder.Services.AddScoped<PromptGenerationService>();
 // Activate+ clarifying questions — reuses the same compact context + OpenAiTextService.
 builder.Services.AddScoped<QuestionGenerationService>();
 
+// Brand Guidelines — a single PDF stored locally (Phase 1: no DB, no parsing, no AI).
+builder.Services.AddSingleton<BrandGuidelinesStorageService>();
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowFrontend", policy =>
@@ -330,6 +333,40 @@ app.MapPost("/api/prompt/questions", async (
             detail: "Failed to generate questions.",
             statusCode: StatusCodes.Status500InternalServerError);
     }
+});
+
+// ---------------- Brand Guidelines (single local PDF; no DB, no parsing, no AI) ----------------
+// Upload (replaces any existing PDF); returns metadata only.
+app.MapPost("/api/brand-guidelines/upload", async (
+    IFormFile file,
+    BrandGuidelinesStorageService storage,
+    CancellationToken ct) =>
+{
+    if (file is null || file.Length == 0)
+        return Results.BadRequest("A PDF file is required.");
+    if (file.Length > BrandGuidelinesStorageService.MaxBytes)
+        return Results.BadRequest("The PDF exceeds the 25 MB limit.");
+
+    var isPdf =
+        string.Equals(Path.GetExtension(file.FileName), ".pdf", StringComparison.OrdinalIgnoreCase)
+        && (string.IsNullOrEmpty(file.ContentType)
+            || file.ContentType.Contains("pdf", StringComparison.OrdinalIgnoreCase));
+    if (!isPdf)
+        return Results.BadRequest("Only PDF files are accepted.");
+
+    var metadata = await storage.SaveAsync(file, ct);
+    return Results.Ok(metadata);
+}).DisableAntiforgery();
+
+// Current guidelines metadata, or null when none is stored.
+app.MapGet("/api/brand-guidelines", (BrandGuidelinesStorageService storage) =>
+    Results.Ok(storage.Get()));
+
+// Remove the stored PDF.
+app.MapDelete("/api/brand-guidelines", (BrandGuidelinesStorageService storage) =>
+{
+    storage.Delete();
+    return Results.NoContent();
 });
 
 // ---------------- Video (dual-provider: OpenAI Sora + NanoBanana Veo) ----------------

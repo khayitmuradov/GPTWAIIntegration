@@ -15,6 +15,8 @@ export const ENDPOINTS = {
   socialPosts: `${environment.apiUrl}/api/social-posts`,
   promptGenerate: `${environment.apiUrl}/api/prompt/generate`,
   promptQuestions: `${environment.apiUrl}/api/prompt/questions`,
+  brandGuidelines: `${environment.apiUrl}/api/brand-guidelines`,
+  brandGuidelinesUpload: `${environment.apiUrl}/api/brand-guidelines/upload`,
 } as const;
 
 /** Parameterized status-update endpoints (image vs text). */

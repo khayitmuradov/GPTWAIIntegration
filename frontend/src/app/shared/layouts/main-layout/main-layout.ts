@@ -3,6 +3,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Icon, IconName } from '../../ui/icon/icon';
 import { ThemeService } from '../../../core/services/theme.service';
 import { WorkspaceStore } from '../../../core/services/workspace-store';
+import { BrandGuidelinesCard } from '../../../features/brand-guidelines/brand-guidelines-card';
 
 interface NavItem {
   label: string;
@@ -19,7 +20,7 @@ interface NavGroup {
 @Component({
   selector: 'app-main-layout',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, BrandGuidelinesCard],
   templateUrl: './main-layout.html',
   styleUrl: './main-layout.scss',
 })
