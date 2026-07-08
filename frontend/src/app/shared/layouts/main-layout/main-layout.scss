@@ -20,12 +20,6 @@
   z-index: $z-sidebar;
 }
 
-// Brand Guidelines card, pinned to the bottom of the sidebar. margin-top: auto
-// consumes the leftover space so the nav above keeps its position and sizing.
-.sidebar__brand {
-  margin-top: auto;
-  padding-top: $space-4;
-}
 
 // Brand sits on the same line as the navbar (matching height + divider).
 .brand {

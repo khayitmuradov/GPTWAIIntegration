@@ -33,10 +33,6 @@ builder.Services.AddScoped<PromptGenerationService>();
 // Activate+ clarifying questions — reuses the same compact context + OpenAiTextService.
 builder.Services.AddScoped<QuestionGenerationService>();
 
-// Brand Guidelines — a single PDF stored locally, with raw text extracted on upload.
-builder.Services.AddSingleton<BrandGuidelinesStorageService>();
-builder.Services.AddSingleton<PdfTextExtractor>();
-
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowFrontend", policy =>
@@ -334,68 +330,6 @@ app.MapPost("/api/prompt/questions", async (
             detail: "Failed to generate questions.",
             statusCode: StatusCodes.Status500InternalServerError);
     }
-});
-
-// ---------------- Brand Guidelines (single local PDF + extracted text; no DB, no AI) ----------------
-// Upload (replaces any existing PDF + its text); extracts selectable text; returns metadata.
-app.MapPost("/api/brand-guidelines/upload", async (
-    IFormFile file,
-    BrandGuidelinesStorageService storage,
-    PdfTextExtractor extractor,
-    ILogger<PdfTextExtractor> logger,
-    CancellationToken ct) =>
-{
-    if (file is null || file.Length == 0)
-        return Results.BadRequest("A PDF file is required.");
-    if (file.Length > BrandGuidelinesStorageService.MaxBytes)
-        return Results.BadRequest("The PDF exceeds the 25 MB limit.");
-
-    var isPdf =
-        string.Equals(Path.GetExtension(file.FileName), ".pdf", StringComparison.OrdinalIgnoreCase)
-        && (string.IsNullOrEmpty(file.ContentType)
-            || file.ContentType.Contains("pdf", StringComparison.OrdinalIgnoreCase));
-    if (!isPdf)
-        return Results.BadRequest("Only PDF files are accepted.");
-
-    // Read once; reused for both text extraction and storage.
-    byte[] pdfBytes;
-    await using (var buffer = new MemoryStream())
-    {
-        await file.CopyToAsync(buffer, ct);
-        pdfBytes = buffer.ToArray();
-    }
-
-    // Extract selectable text BEFORE saving, so an unreadable or image-only PDF
-    // leaves any existing brand guidelines untouched.
-    string extractedText;
-    try
-    {
-        extractedText = extractor.Extract(pdfBytes);
-    }
-    catch (Exception ex)
-    {
-        logger.LogError(ex, "Brand guidelines PDF could not be read.");
-        return Results.BadRequest("The PDF could not be read. Please upload a valid PDF.");
-    }
-
-    if (string.IsNullOrWhiteSpace(extractedText))
-        return Results.BadRequest(
-            "This PDF has no selectable text — it appears to be image-only/scanned. "
-            + "OCR is not supported in the MVP; please upload a text-based PDF.");
-
-    var metadata = await storage.SaveAsync(pdfBytes, file.FileName, extractedText, ct);
-    return Results.Ok(metadata);
-}).DisableAntiforgery();
-
-// Current guidelines metadata, or null when none is stored.
-app.MapGet("/api/brand-guidelines", (BrandGuidelinesStorageService storage) =>
-    Results.Ok(storage.Get()));
-
-// Remove the stored PDF.
-app.MapDelete("/api/brand-guidelines", (BrandGuidelinesStorageService storage) =>
-{
-    storage.Delete();
-    return Results.NoContent();
 });
 
 // ---------------- Video (dual-provider: OpenAI Sora + NanoBanana Veo) ----------------
