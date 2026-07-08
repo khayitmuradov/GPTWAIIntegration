@@ -36,10 +36,19 @@ export class ImportDataPanel {
   /** Compact "Imported data" card shown alongside the results (post-import). */
   readonly compact = input(false);
 
+  /** Selected brand guidelines PDF (owned by the page). */
+  readonly brandFile = input<File | null>(null);
+  /** True while the brand PDF is being extracted. */
+  readonly brandExtracting = input(false);
+
   /** Emitted whenever a slot is picked or cleared. */
   readonly workbookChange = output<WorkbookSelection>();
   /** Emitted when the user asks to import (`import` is reserved, hence the name). */
   readonly startImport = output<void>();
+  /** Brand PDF picked / cleared, and the "enter manually" request. */
+  readonly brandPicked = output<File>();
+  readonly brandCleared = output<void>();
+  readonly enterManual = output<void>();
 
   /** Both workbooks chosen — the only readiness the UI needs to know. */
   protected readonly readyToImport = computed(

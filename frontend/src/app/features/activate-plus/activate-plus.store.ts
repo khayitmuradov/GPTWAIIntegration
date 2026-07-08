@@ -37,6 +37,13 @@ import {
   PromptQuestionAnswer,
 } from '../../core/models/prompt.models';
 import { ToastService } from '../../core/services/toast.service';
+import { BrandApiService } from '../../core/api/brand-api.service';
+import { BrandProfile, emptyBrandProfile } from '../../core/models/brand-profile.models';
+import {
+  clearStoredBrandProfile,
+  readBrandProfile,
+  writeBrandProfile,
+} from './brand-profile-storage';
 
 /**
  * Dimension-card source. When false (Phase 11.1), the cards show the client's
@@ -66,6 +73,7 @@ const PROTOTYPE_MODE = false;
 export class ActivatePlusStore {
   private readonly importService = inject(ActivatePlusImportService);
   private readonly promptApi = inject(PromptApiService);
+  private readonly brandApi = inject(BrandApiService);
   private readonly toast = inject(ToastService);
 
   // ----- Persistent state -----
@@ -101,6 +109,18 @@ export class ActivatePlusStore {
   readonly promptStepIndex = signal(0);
   /** True once the user has finished the questionnaire (answers kept). */
   readonly promptCompleted = signal(false);
+
+  // ----- Brand guidelines (optional; steers generation when set) -----
+  /** The active, confirmed brand profile, rehydrated from localStorage. Null → current behavior. */
+  readonly brandProfile = signal<BrandProfile | null>(this.loadBrandProfile());
+  /** The profile currently under review in the panel (extracted, manual, or being edited). */
+  readonly brandDraft = signal<BrandProfile | null>(null);
+  /** True while the review panel is open. */
+  readonly brandReviewOpen = signal(false);
+  /** True while a PDF is being extracted. */
+  readonly brandExtracting = signal(false);
+  /** The selected brand PDF (slot display only). */
+  readonly brandFile = signal<File | null>(null);
 
   /** The question currently shown, or null when there are none. */
   readonly promptCurrentQuestion = computed<PromptQuestion | null>(
@@ -284,10 +304,88 @@ export class ActivatePlusStore {
     });
   }
 
+  // ----- Brand guidelines commands -----
+
+  /** A brand PDF was picked (or cleared) in the upload slot. Picking triggers extraction. */
+  onBrandFileChange(file: File | null): void {
+    this.brandFile.set(file);
+    if (file) this.extractBrandProfile(file);
+  }
+
+  /** Upload + extract the brand PDF; on success open the review panel pre-filled. */
+  private extractBrandProfile(file: File): void {
+    this.brandExtracting.set(true);
+    this.brandApi.extract(file).subscribe({
+      next: (profile) => {
+        this.brandDraft.set(profile);
+        this.brandReviewOpen.set(true);
+        this.brandExtracting.set(false);
+      },
+      error: (err: { status?: number }) => {
+        this.brandExtracting.set(false);
+        // 422 → couldn't read the PDF; open manual entry (interceptor already toasted the reason).
+        if (err?.status === 422) {
+          this.brandDraft.set(emptyBrandProfile());
+          this.brandReviewOpen.set(true);
+        }
+      },
+    });
+  }
+
+  /** Open the review panel empty for manual entry. */
+  enterBrandManually(): void {
+    this.brandDraft.set(emptyBrandProfile());
+    this.brandReviewOpen.set(true);
+  }
+
+  /** Re-open the review panel to edit the active profile. */
+  editBrandProfile(): void {
+    this.brandDraft.set(this.brandProfile() ?? emptyBrandProfile());
+    this.brandReviewOpen.set(true);
+  }
+
+  /** Confirm the reviewed profile: make it active + persist. */
+  confirmBrandProfile(profile: BrandProfile): void {
+    this.brandProfile.set(profile);
+    this.persistBrandProfile(profile);
+    this.brandReviewOpen.set(false);
+    this.brandDraft.set(null);
+    this.toast.success(
+      'Brand profile applied',
+      profile.brandName ? `Using ${profile.brandName}.` : 'Brand guidelines will steer generation.',
+    );
+  }
+
+  /** Close the review panel without applying. */
+  cancelBrandReview(): void {
+    this.brandReviewOpen.set(false);
+    this.brandDraft.set(null);
+    this.brandFile.set(null);
+  }
+
+  /** Remove the active brand profile (reverts to default generation). */
+  removeBrandProfile(): void {
+    this.brandProfile.set(null);
+    this.brandFile.set(null);
+    this.clearBrandStorage();
+  }
+
+  private loadBrandProfile(): BrandProfile | null {
+    return typeof localStorage === 'undefined' ? null : readBrandProfile(localStorage);
+  }
+
+  private persistBrandProfile(profile: BrandProfile): void {
+    if (typeof localStorage !== 'undefined') writeBrandProfile(localStorage, profile);
+  }
+
+  private clearBrandStorage(): void {
+    if (typeof localStorage !== 'undefined') clearStoredBrandProfile(localStorage);
+  }
+
   /**
-   * The compact Activate+ context sent to the backend for BOTH question generation
-   * and prompt generation. Reads straight from the view model + already-calculated
-   * insight/highlights — nothing is recomputed here.
+   * The compact Activate+ context sent to the backend for prompt generation. Reads
+   * straight from the view model + already-calculated insight/highlights — nothing is
+   * recomputed here.
    */
   private buildContext(): ActivatePlusPromptContext {
     return buildPromptContext(this.vm(), this.benchmarkName());

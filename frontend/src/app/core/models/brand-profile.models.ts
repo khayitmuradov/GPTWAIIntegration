@@ -33,3 +33,20 @@ export interface BrandProfile {
   /** 0-6 short "don't" rules from the guidelines. */
   avoid: string[];
 }
+
+/** A blank profile for the manual-entry path (primary colour still required to confirm). */
+export function emptyBrandProfile(): BrandProfile {
+  return {
+    brandName: null,
+    colors: { primary: '', secondary: null, accents: [] },
+    typography: { primaryFont: null, styleDescription: '' },
+    toneOfVoice: [],
+    imageryStyle: '',
+    avoid: [],
+  };
+}
+
+/** True when a string is a valid #RRGGBB hex colour. */
+export function isHexColor(value: string): boolean {
+  return /^#[0-9A-Fa-f]{6}$/.test(value.trim());
+}

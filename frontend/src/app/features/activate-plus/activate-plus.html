@@ -8,9 +8,36 @@
     [benchmarkFile]="store.benchmarkFile()"
     [parsing]="store.parsing()"
     [parsed]="store.imported()"
+    [brandFile]="store.brandFile()"
+    [brandExtracting]="store.brandExtracting()"
     (workbookChange)="store.onWorkbookChange($event)"
     (startImport)="store.importWorkbooks()"
+    (brandPicked)="store.onBrandFileChange($event)"
+    (brandCleared)="store.onBrandFileChange(null)"
+    (enterManual)="store.enterBrandManually()"
   />
+
+  <!-- Active brand-profile indicator. -->
+  @if (store.brandProfile(); as brand) {
+    <div class="activate-plus__brand-indicator">
+      <span>
+        Brand profile: <strong>{{ brand.brandName || 'Custom' }}</strong> ✓
+      </span>
+      <button type="button" class="activate-plus__brand-action" (click)="store.editBrandProfile()">edit</button>
+      <span class="activate-plus__brand-sep">·</span>
+      <button type="button" class="activate-plus__brand-action" (click)="store.removeBrandProfile()">remove</button>
+    </div>
+  }
+
+  <!-- Brand-profile review/edit panel (extraction result, manual entry, or edit). -->
+  @if (store.brandReviewOpen() && store.brandDraft(); as draft) {
+    <app-brand-profile-panel
+      class="activate-plus__brand-panel"
+      [profile]="draft"
+      (confirm)="store.confirmBrandProfile($event)"
+      (skip)="store.cancelBrandReview()"
+    />
+  }
 
   <!-- Dashboard: only after both workbooks are imported. -->
   @if (store.imported()) {

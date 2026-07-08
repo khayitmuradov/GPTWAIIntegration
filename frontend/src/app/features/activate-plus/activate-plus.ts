@@ -4,6 +4,7 @@ import { TrustIndexPanel } from './trust-index-panel/trust-index-panel';
 import { PostPreviewPanel } from './post-preview-panel/post-preview-panel';
 import { PromptFlowPanel } from './prompt-flow-panel/prompt-flow-panel';
 import { ImportDataPanel } from './import-data-panel/import-data-panel';
+import { BrandProfilePanel } from './brand-profile-panel/brand-profile-panel';
 import { ActivatePlusStore } from './activate-plus.store';
 import { WorkspaceStore } from '../../core/services/workspace-store';
 
@@ -18,7 +19,7 @@ import { WorkspaceStore } from '../../core/services/workspace-store';
 @Component({
   selector: 'app-activate-plus',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TrustIndexPanel, PostPreviewPanel, PromptFlowPanel, ImportDataPanel],
+  imports: [TrustIndexPanel, PostPreviewPanel, PromptFlowPanel, ImportDataPanel, BrandProfilePanel],
   templateUrl: './activate-plus.html',
   styleUrl: './activate-plus.scss',
 })

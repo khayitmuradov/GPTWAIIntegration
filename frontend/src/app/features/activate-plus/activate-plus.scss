@@ -11,6 +11,35 @@
   margin-bottom: $space-6;
 }
 
+.activate-plus__brand-indicator {
+  display: flex;
+  align-items: center;
+  gap: $space-3;
+  margin-bottom: $space-5;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.activate-plus__brand-action {
+  padding: 0;
+  font: inherit;
+  color: var(--accent);
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.activate-plus__brand-sep {
+  color: var(--text-muted);
+}
+
+.activate-plus__brand-panel {
+  display: block;
+  max-width: 640px;
+  margin-bottom: $space-6;
+}
+
 // Empty state (pre-import): centre the full upload panel, wide enough for the
 // two workbook fields (with Replace/Remove) to sit side by side comfortably.
 .activate-plus__import--empty {

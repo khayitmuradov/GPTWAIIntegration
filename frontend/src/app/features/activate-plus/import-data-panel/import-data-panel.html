@@ -24,6 +24,24 @@
       (picked)="pick('benchmark', $event)"
       (cleared)="clear('benchmark')"
     />
+    <app-workbook-upload-field
+      label="Brand guidelines (PDF, optional)"
+      hint="Brand guidelines · .pdf"
+      accept=".pdf,application/pdf"
+      [file]="brandFile()"
+      (picked)="brandPicked.emit($event)"
+      (cleared)="brandCleared.emit()"
+    />
+  </div>
+
+  <div class="import-panel__brand-hint">
+    @if (brandExtracting()) {
+      <span><app-icon name="upload" [size]="14" /> Reading brand guidelines…</span>
+    } @else {
+      <button type="button" class="import-panel__link" (click)="enterManual.emit()">
+        Enter brand guidelines manually
+      </button>
+    }
   </div>
 
   <div class="import-panel__actions">
