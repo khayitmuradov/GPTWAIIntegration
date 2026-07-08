@@ -51,6 +51,36 @@ public sealed class OpenAiTextService
           the organisation" -> "feel fairly rewarded for their work") but keep its meaning exact.
         """;
 
+    // Brand-guidelines extraction reads a PDF file input; gpt-4.1-mini accepts base64 PDF file
+    // parts on chat/completions (verified), so no separate model or rasterisation is needed.
+    private const string BrandExtractionModel = "gpt-4.1-mini";
+
+    private const string BrandExtractionSystemPrompt =
+        """
+        You are a brand-guidelines analyst. You receive a company's brand guideline document
+        (often design-heavy, with color swatches, font samples and image examples). Extract a
+        machine-usable brand profile. Respond with ONLY a valid JSON object matching exactly
+        this schema, no markdown:
+        {
+          "brandName": "string|null",
+          "colors": { "primary": "#RRGGBB", "secondary": "#RRGGBB|null", "accents": ["#RRGGBB"] },
+          "typography": { "primaryFont": "string|null", "styleDescription": "string" },
+          "toneOfVoice": ["string"],
+          "imageryStyle": "string",
+          "avoid": ["string"]
+        }
+        Rules:
+        - Colors: report the actual hex codes if printed in the document; if only swatches are
+          visible, estimate the hex from the swatch. primary = the single most dominant brand color.
+        - typography.styleDescription: describe the typographic feel in words an image model
+          understands (weight, serif/sans, mood) — do this even if you can name the exact font.
+        - toneOfVoice: adjectives the document uses or implies for how the brand speaks.
+        - imageryStyle: summarise photography/illustration rules (lighting, candid vs posed,
+          color grading, composition).
+        - avoid: explicit "don't" rules only (e.g. "never place logo on busy backgrounds").
+        - If something is genuinely absent from the document, use null / empty array. Never invent.
+        """;
+
     private readonly HttpClient httpClient;
     private readonly ILogger<OpenAiTextService> logger;
 
@@ -104,6 +134,36 @@ public sealed class OpenAiTextService
     }
 
     /// <summary>
+    /// Extract a brand profile from a PDF. Sends the PDF as a base64 file content part alongside
+    /// the extraction instruction and returns the raw JSON string for the caller to deserialize
+    /// and validate. Reuses the same client/key; pins the extraction model.
+    /// </summary>
+    public Task<string> ExtractBrandProfileAsync(byte[] pdfBytes, string filename, CancellationToken ct)
+    {
+        var dataUrl = "data:application/pdf;base64," + Convert.ToBase64String(pdfBytes);
+
+        object userContent = new object[]
+        {
+            new { type = "text", text = "Extract the brand profile from this brand guidelines PDF." },
+            new { type = "file", file = new { filename, file_data = dataUrl } },
+        };
+
+        var messages = new object[]
+        {
+            new { role = "system", content = (object)BrandExtractionSystemPrompt },
+            new { role = "user", content = userContent },
+        };
+
+        return PostChatAsync(
+            messages,
+            temperature: 0.2,
+            maxTokens: 800,
+            jsonMode: true,
+            ct,
+            model: BrandExtractionModel);
+    }
+
+    /// <summary>
     /// The single-turn OpenAI chat/completions call for marketing text (system + one user
     /// message). Prompt-slot generation uses the multi-turn <see cref="PostChatAsync"/> path.
     /// When <paramref name="jsonMode"/> is set, OpenAI is asked for a JSON object response.
@@ -135,11 +195,12 @@ public sealed class OpenAiTextService
         double temperature,
         int? maxTokens,
         bool jsonMode,
-        CancellationToken ct)
+        CancellationToken ct,
+        string? model = null)
     {
         var payload = new Dictionary<string, object>
         {
-            ["model"] = Model,
+            ["model"] = model ?? Model,
             ["messages"] = messages,
             ["temperature"] = temperature,
         };
