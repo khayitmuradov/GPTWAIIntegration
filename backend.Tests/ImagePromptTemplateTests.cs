@@ -192,4 +192,112 @@ public class ImagePromptTemplateTests
 
         Assert.Contains("celebrating fairness, recognition, and employee value.", prompt);
     }
+
+    // ---- Brand profile overrides ----
+
+    private static BrandProfile Brand(
+        string primary = "#0055AA",
+        string? secondary = "#C8A24B",
+        string imagery = "Candid natural-light photography, soft grading",
+        string style = "clean geometric sans-serif",
+        IReadOnlyList<string>? avoid = null) =>
+        new(
+            BrandName: "Acme",
+            Colors: new BrandColors(primary, secondary, []),
+            Typography: new BrandTypography(null, style),
+            ToneOfVoice: ["warm"],
+            ImageryStyle: imagery,
+            Avoid: avoid ?? ["never place the logo on busy backgrounds", "avoid clip-art"]);
+
+    [Fact]
+    public void Assemble_WithBrand_UsesBrandColours_AndDropsFocusAccentLine()
+    {
+        var prompt = ImagePromptTemplate.Assemble("Fairness", BenchmarkSlots(), variantSeed: "s", brand: Brand());
+
+        Assert.Contains("blue and gold brand-colour geometric accents (#0055AA, #C8A24B)", prompt);
+        Assert.Contains("#0055AA", prompt);
+        // The focus-area accent + closing lines are replaced by the brand ones.
+        Assert.DoesNotContain("* White background with bold red geometric accents", prompt);
+        Assert.DoesNotContain("* Premium LinkedIn campaign aesthetic", prompt);
+    }
+
+    [Fact]
+    public void Assemble_WithBrand_AddsTypographyAndAvoidLines_BeforeBadge()
+    {
+        var prompt = ImagePromptTemplate.Assemble("Fairness", BenchmarkSlots(), variantSeed: "s", brand: Brand());
+
+        Assert.Contains("Typography style: clean geometric sans-serif", prompt);
+        // Two shortest avoid rules, shortest first.
+        Assert.Contains("Avoid: avoid clip-art; never place the logo on busy backgrounds", prompt);
+        Assert.True(
+            prompt.IndexOf("Avoid:", StringComparison.Ordinal)
+                < prompt.IndexOf("Add a subtle Great Place To Work Certified badge.", StringComparison.Ordinal),
+            "Avoid line must come before the badge line");
+    }
+
+    [Fact]
+    public void Assemble_WithBrand_ClosingBulletFromImagery()
+    {
+        var prompt = ImagePromptTemplate.Assemble("Fairness", BenchmarkSlots(), variantSeed: "s", brand: Brand());
+
+        Assert.Contains("* Candid natural-light photography, soft grading", prompt);
+    }
+
+    [Fact]
+    public void Assemble_WithBrand_EmptyImagery_KeepsFocusAreaClosingBullet()
+    {
+        var brand = Brand(imagery: "");
+
+        var prompt = ImagePromptTemplate.Assemble("Fairness", BenchmarkSlots(), variantSeed: "s", brand: brand);
+
+        Assert.Contains("* Premium LinkedIn campaign aesthetic", prompt);
+    }
+
+    [Fact]
+    public void Assemble_WithBrand_StillHasSixBullets_AndKeepsNumbers()
+    {
+        var prompt = ImagePromptTemplate.Assemble("Fairness", BenchmarkSlots(), variantSeed: "s", brand: Brand());
+
+        Assert.Equal(6, BulletCount(prompt));
+        Assert.Contains("59%", prompt);
+        Assert.Contains("16 percentage points", prompt);
+        Assert.Contains("(43%)", prompt);
+    }
+
+    [Fact]
+    public void Assemble_NoBrand_RegressionPin_NonOpenerContentIsExact()
+    {
+        var slots = BenchmarkSlots();
+        var prompt = ImagePromptTemplate.Assemble("Fairness", slots, variantSeed: "seed");
+
+        // The opener rotates (covered elsewhere); pin every other byte of the output.
+        var lines = prompt.Replace("\r\n", "\n").Split('\n');
+        Assert.Contains(lines[0], KnownOpeners);
+        var rest = string.Join("\n", lines.Skip(1));
+
+        var expected = string.Join("\n", new[]
+        {
+            "Use the following employee survey insight as the central story:",
+            slots.InsightSentence,
+            "Create an authentic employer branding campaign celebrating fairness, recognition, and employee value.",
+            "Visual style:",
+            "* Diverse employees collaborating naturally in a bright modern workplace",
+            "* Warm, optimistic, trustworthy atmosphere",
+            "* Editorial-quality corporate photography",
+            "* Great Place To Work inspired design language",
+            "* White background with bold red geometric accents",
+            "* Premium LinkedIn campaign aesthetic",
+            "Include elegant typography:",
+            slots.Headline,
+            "Supporting message:",
+            slots.SupportingMessage,
+            "Add a subtle Great Place To Work Certified badge.",
+        });
+
+        Assert.Equal(expected, rest);
+        // Brand-only markers never appear without a brand profile.
+        Assert.DoesNotContain("Typography style:", prompt);
+        Assert.DoesNotContain("Avoid:", prompt);
+        Assert.DoesNotContain("brand-colour", prompt);
+    }
 }

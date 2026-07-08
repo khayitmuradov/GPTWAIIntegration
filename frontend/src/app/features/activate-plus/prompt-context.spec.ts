@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildPromptContext } from './prompt-context';
 import { ActivatePlusViewModel, SuggestedPost, TrustInsight } from './activate-plus.models';
 import { StatementScore } from './calculation/statement-score-builder';
+import { BrandProfile } from '../../core/models/brand-profile.models';
 
 /** Two dimensions; the SECOND owns the statement behind the selected suggestion. */
 const INSIGHTS: TrustInsight[] = [
@@ -86,5 +87,28 @@ describe('buildPromptContext', () => {
     expect(ctx.comparisonText).toBeNull();
     // The statement itself is still shipped.
     expect(ctx.selectedStatement?.clientPct).toBe(59);
+  });
+
+  it('includes the brand profile when provided, null when omitted', () => {
+    const suggestion: SuggestedPost = {
+      id: 'stmt-12',
+      title: 'Highlight fairness at work',
+      category: 'Fairness',
+      insightId: 'stmt-12',
+      dimensionId: 'fairness',
+      preview: { score: '59%', headline: 'h', body: 'b', hashtags: [] },
+      statement: STATEMENT,
+    };
+    const brand: BrandProfile = {
+      brandName: 'Acme',
+      colors: { primary: '#0055AA', secondary: null, accents: [] },
+      typography: { primaryFont: null, styleDescription: 'clean sans' },
+      toneOfVoice: ['warm'],
+      imageryStyle: 'candid',
+      avoid: [],
+    };
+
+    expect(buildPromptContext(vmWith(suggestion), 'UK Best Workplaces', brand).brandProfile).toBe(brand);
+    expect(buildPromptContext(vmWith(suggestion), 'UK Best Workplaces').brandProfile).toBeNull();
   });
 });
