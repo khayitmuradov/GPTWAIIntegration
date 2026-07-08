@@ -1,51 +1,50 @@
 import { PromptQuestion } from './prompt-generation.models';
 
 /**
- * Hardcoded sample clarifying questions for the Prompt Generation flow.
- *
- * Placeholder content for this phase — a later phase will derive questions from
- * the imported results / AI. The shapes are real `PromptQuestion`s so nothing
- * downstream changes when the source is swapped.
+ * The Activate+ clarifying questions. Static and curated — the four ids
+ * (content-type / tone / audience / goal) are the contract the backend reads by
+ * `questionId`, so keep them stable. Shown one at a time by the prompt flow; the
+ * chosen labels steer the generated copy's channel, tone, audience and goal.
  */
-export const SAMPLE_PROMPT_QUESTIONS: PromptQuestion[] = [
+export const PROMPT_QUESTIONS: PromptQuestion[] = [
   {
     id: 'content-type',
-    question: 'What type of content do you want?',
+    question: 'Where will this post be published?',
     options: [
       { id: 'linkedin', label: 'LinkedIn' },
       { id: 'facebook', label: 'Facebook' },
-      { id: 'blog', label: 'Blog' },
-      { id: 'internal', label: 'Internal communication' },
+      { id: 'instagram', label: 'Instagram' },
+      { id: 'careers-site', label: 'Careers site' },
     ],
   },
   {
     id: 'tone',
-    question: 'What tone should be used?',
+    question: 'What tone should the copy use?',
     options: [
       { id: 'professional', label: 'Professional' },
-      { id: 'friendly', label: 'Friendly' },
+      { id: 'warm', label: 'Warm & human' },
       { id: 'inspirational', label: 'Inspirational' },
-      { id: 'formal', label: 'Formal' },
+      { id: 'confident', label: 'Bold & confident' },
     ],
   },
   {
     id: 'audience',
-    question: 'Who is the target audience?',
+    question: 'Who is the primary audience?',
     options: [
-      { id: 'employees', label: 'Employees' },
-      { id: 'managers', label: 'Managers' },
-      { id: 'candidates', label: 'Candidates' },
-      { id: 'customers', label: 'Customers' },
+      { id: 'candidates', label: 'Prospective candidates' },
+      { id: 'employees', label: 'Current employees' },
+      { id: 'leaders', label: 'Industry & peers' },
+      { id: 'customers', label: 'Customers & partners' },
     ],
   },
   {
     id: 'goal',
-    question: 'What is the primary goal?',
+    question: "What's the main goal of this post?",
     options: [
-      { id: 'celebrate', label: 'Celebrate strengths' },
-      { id: 'employer-brand', label: 'Improve employer brand' },
-      { id: 'engagement', label: 'Increase engagement' },
-      { id: 'recruitment', label: 'Recruitment' },
+      { id: 'employer-brand', label: 'Strengthen employer brand' },
+      { id: 'attract-talent', label: 'Attract talent' },
+      { id: 'celebrate', label: 'Celebrate the team' },
+      { id: 'engagement', label: 'Drive engagement' },
     ],
   },
 ];

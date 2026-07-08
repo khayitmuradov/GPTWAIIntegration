@@ -28,7 +28,7 @@ import {
 } from './import/workbook.models';
 import { WorkbookSelection } from './import-data-panel/import-data-panel';
 import { PromptAnswers, PromptQuestion } from './prompt-generation.models';
-import { SAMPLE_PROMPT_QUESTIONS } from './prompt-generation.data';
+import { PROMPT_QUESTIONS } from './prompt-generation.data';
 import { PromptApiService } from '../../core/api/prompt-api.service';
 import {
   ActivatePlusPromptContext,
@@ -225,11 +225,10 @@ export class ActivatePlusStore {
   }
 
   /**
-   * Begin the AI prompt-generation flow: fetch the clarifying questions from the
-   * backend (AI-generated from the compact Activate+ context), then show them from
-   * the first step. Shows loading while the request is in flight. If the request
-   * fails, falls back to the offline sample questions so the flow stays usable
-   * (the global interceptor surfaces the error).
+   * Begin the prompt-generation flow: load the static clarifying questions and show
+   * them from the first step. The questions are a fixed, curated set (no AI round-trip),
+   * so this is synchronous; the prompt itself is still generated server-side in
+   * finishPrompt().
    */
   startPromptGeneration(): void {
     this.promptStarted.set(true);
@@ -237,21 +236,8 @@ export class ActivatePlusStore {
     this.promptAnswers.set({});
     this.promptStepIndex.set(0);
     this.promptCompleted.set(false);
-    this.promptQuestions.set([]);
-    this.promptLoading.set(true);
-
-    this.promptApi.generateQuestions({ context: this.buildContext() }).subscribe({
-      next: (response) => {
-        this.promptQuestions.set(
-          response.questions.length ? response.questions : SAMPLE_PROMPT_QUESTIONS,
-        );
-        this.promptLoading.set(false);
-      },
-      error: () => {
-        this.promptQuestions.set(SAMPLE_PROMPT_QUESTIONS); // offline fallback; interceptor toasts
-        this.promptLoading.set(false);
-      },
-    });
+    this.promptQuestions.set(PROMPT_QUESTIONS);
+    this.promptLoading.set(false);
   }
 
   /** Record the chosen option for the question currently shown. */

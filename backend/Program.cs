@@ -30,9 +30,6 @@ builder.Services.AddScoped<SupabaseStorageService>();
 // OpenAiTextService. Scoped because it depends on the typed OpenAI HttpClient.
 builder.Services.AddScoped<PromptGenerationService>();
 
-// Activate+ clarifying questions — reuses the same compact context + OpenAiTextService.
-builder.Services.AddScoped<QuestionGenerationService>();
-
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowFrontend", policy =>
@@ -302,32 +299,6 @@ app.MapPost("/api/prompt/generate", async (
         logger.LogError(ex, "Prompt generation failed.");
         return Results.Problem(
             detail: "Failed to generate the prompt.",
-            statusCode: StatusCodes.Status500InternalServerError);
-    }
-});
-
-// Clarifying questions — generates the questionnaire (exactly 4 single-choice questions,
-// 3-5 options each) from the same compact Activate+ context via OpenAI. Returns typed JSON.
-// On failure: log + 500.
-app.MapPost("/api/prompt/questions", async (
-    GenerateQuestionsRequest request,
-    QuestionGenerationService questionService,
-    ILogger<QuestionGenerationService> logger,
-    CancellationToken ct) =>
-{
-    if (request?.Context is null)
-        return Results.BadRequest("Activate+ context is required.");
-
-    try
-    {
-        var result = await questionService.GenerateAsync(request.Context, ct);
-        return Results.Ok(result);
-    }
-    catch (Exception ex)
-    {
-        logger.LogError(ex, "Question generation failed.");
-        return Results.Problem(
-            detail: "Failed to generate questions.",
             statusCode: StatusCodes.Status500InternalServerError);
     }
 });

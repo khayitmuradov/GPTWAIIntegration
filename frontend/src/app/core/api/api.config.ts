@@ -14,7 +14,6 @@ export const ENDPOINTS = {
   videoHistory: `${environment.apiUrl}/api/videos/history`,
   socialPosts: `${environment.apiUrl}/api/social-posts`,
   promptGenerate: `${environment.apiUrl}/api/prompt/generate`,
-  promptQuestions: `${environment.apiUrl}/api/prompt/questions`,
 } as const;
 
 /** Parameterized status-update endpoints (image vs text). */

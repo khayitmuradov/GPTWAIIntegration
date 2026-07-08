@@ -50,34 +50,6 @@ public sealed class OpenAiTextService
           the organisation" -> "feel fairly rewarded for their work") but keep its meaning exact.
         """;
 
-    // System prompt for AI-generated clarifying questions (Activate+). Returns JSON only.
-    // The four questions are fixed in topic + order so the downstream prompt-generation brief
-    // (which reads answers by content-type/tone/audience/goal) keeps working unchanged.
-    private const string QuestionsSystemPrompt =
-        """
-        You help tailor employer-branding content generated from Great Place To Work Trust Index results.
-
-        From the compact context provided, produce EXACTLY 4 single-choice clarifying questions whose
-        answers will steer how the downstream content is generated. Provide exactly ONE question for EACH
-        of these four topics, and tag it with the matching "topic" value verbatim:
-        - "content-type": the type of content / channel to create.
-        - "tone": the tone of voice to use.
-        - "audience": the target audience for the content.
-        - "goal": the primary goal of the content.
-
-        Tailor each question's wording and its answer options to the specific company, focus area and
-        result in the context. Every question must offer between 3 and 5 concise, mutually exclusive options.
-
-        Return ONLY a JSON object with this exact shape — no markdown, no commentary:
-        {
-          "questions": [
-            { "topic": "content-type", "question": "string", "options": ["string", "string", "string"] }
-          ]
-        }
-        Include all four topics ("content-type", "tone", "audience", "goal") exactly once. Each "options"
-        array must hold 3 to 5 strings.
-        """;
-
     private readonly HttpClient httpClient;
 
     public OpenAiTextService(HttpClient httpClient)
@@ -129,23 +101,8 @@ public sealed class OpenAiTextService
     }
 
     /// <summary>
-    /// Generate the four clarifying questions as JSON, from the compact Activate+ context.
-    /// Reuses the same OpenAI client, key and model. Returns the raw JSON string for the
-    /// caller to parse and validate.
-    /// </summary>
-    public Task<string> GenerateClarifyingQuestionsAsync(string context, CancellationToken ct)
-    {
-        var userInstruction =
-            "Generate the clarifying questions as a JSON object, using ONLY the context below.\n\n" +
-            "----- CONTEXT -----\n" +
-            context;
-
-        return ChatAsync(QuestionsSystemPrompt, userInstruction, temperature: 0.5, ct, jsonMode: true);
-    }
-
-    /// <summary>
-    /// The single OpenAI chat/completions call for this service — marketing text, prompt
-    /// generation and question generation all flow through here (no duplicated HTTP/parse code).
+    /// The single-turn OpenAI chat/completions call for marketing text (system + one user
+    /// message). Prompt-slot generation uses the multi-turn <see cref="PostChatAsync"/> path.
     /// When <paramref name="jsonMode"/> is set, OpenAI is asked for a JSON object response.
     /// </summary>
     private Task<string> ChatAsync(
