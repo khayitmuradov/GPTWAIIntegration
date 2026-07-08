@@ -60,7 +60,8 @@ public sealed class PromptGenerationService
 
         // Deterministic C#-built copy — always valid, never an error for the user.
         var fallback = BuildFallbackSlots(facts);
-        return new PromptGenerationResponse(ImagePromptTemplate.Assemble(facts.FocusArea, fallback));
+        return new PromptGenerationResponse(
+            ImagePromptTemplate.Assemble(facts.FocusArea, fallback, variantSeed: facts.StatementText));
     }
 
     /// <summary>
@@ -84,7 +85,7 @@ public sealed class PromptGenerationService
         var found = Validate(normalized, facts);
         if (found.Count == 0)
         {
-            prompt = ImagePromptTemplate.Assemble(facts.FocusArea, normalized);
+            prompt = ImagePromptTemplate.Assemble(facts.FocusArea, normalized, variantSeed: facts.StatementText);
             return true;
         }
 

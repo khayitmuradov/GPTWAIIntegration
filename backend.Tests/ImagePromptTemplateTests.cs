@@ -5,48 +5,131 @@ namespace GPTW.Plus.Api.Tests;
 
 public class ImagePromptTemplateTests
 {
-    private static readonly string[] FixedVisualStyleBullets =
+    // The four shared bullets present in EVERY visual-style block, regardless of variant.
+    private static readonly string[] SharedVisualStyleBullets =
     [
         "* Diverse employees collaborating naturally in a bright modern workplace",
         "* Warm, optimistic, trustworthy atmosphere",
         "* Editorial-quality corporate photography",
         "* Great Place To Work inspired design language",
-        "* White background with bold red geometric accents",
-        "* Premium LinkedIn campaign aesthetic",
     ];
 
+    // The opener rotation lives in the template; mirrored here to assert membership.
+    private static readonly string[] KnownOpeners =
+    [
+        "Create a premium LinkedIn social media image for a Great Place To Work® Certified company.",
+        "Generate a striking LinkedIn social media image for a Great Place To Work® Certified company.",
+        "Design a premium LinkedIn social media image for a Great Place To Work® Certified company.",
+        "Make a polished LinkedIn social media image for a Great Place To Work® Certified company.",
+    ];
+
+    private static PromptCopySlots BenchmarkSlots() => new(
+        Headline: "Fairness Matters.",
+        InsightSentence:
+            "59% of employees feel they receive a fair share of the profits made by the " +
+            "organisation, 16 percentage points above the UK Best Workplaces benchmark (43%).",
+        SupportingMessage:
+            "59% of our people feel fairly rewarded for their work — 16 points above the " +
+            "UK Best Workplaces benchmark.");
+
+    private static string FirstLine(string prompt) => prompt.Split('\n')[0].TrimEnd('\r');
+
+    private static int BulletCount(string prompt) =>
+        prompt.Split('\n').Count(line => line.TrimEnd('\r').StartsWith("* ", StringComparison.Ordinal));
+
     [Fact]
-    public void Assemble_ContainsInjectedNumbers_AndAllSixVisualStyleBullets()
+    public void Assemble_IsDeterministic_ForTheSameStatement()
     {
-        var slots = new PromptCopySlots(
-            Headline: "Fairness Matters.",
-            InsightSentence:
-                "59% of employees feel they receive a fair share of the profits made by the " +
-                "organisation, 16 percentage points above the UK Best Workplaces benchmark (43%).",
-            SupportingMessage:
-                "59% of our people feel fairly rewarded for their work — 16 points above the " +
-                "UK Best Workplaces benchmark.");
+        var slots = BenchmarkSlots();
 
-        var prompt = ImagePromptTemplate.Assemble("fairness", slots);
+        var first = ImagePromptTemplate.Assemble("Fairness", slots, variantSeed: "feel fairly rewarded");
+        var second = ImagePromptTemplate.Assemble("Fairness", slots, variantSeed: "feel fairly rewarded");
 
-        // Every injected number survives into the assembled prompt.
+        Assert.Equal(first, second);                       // same input → identical output
+        Assert.Equal(FirstLine(first), FirstLine(second)); // same opener specifically
+        Assert.Contains(FirstLine(first), KnownOpeners);
+    }
+
+    [Fact]
+    public void Assemble_DifferentStatements_ProduceMoreThanOneOpener()
+    {
+        var slots = BenchmarkSlots();
+
+        // Across many seeds the rotation must land on more than one opener (proves it's
+        // seed-driven, not fixed), and every opener is a known one.
+        var openers = Enumerable.Range(0, 16)
+            .Select(i => FirstLine(ImagePromptTemplate.Assemble("Fairness", slots, variantSeed: $"statement-{i}")))
+            .ToList();
+
+        Assert.All(openers, o => Assert.Contains(o, KnownOpeners));
+        Assert.True(openers.Distinct().Count() > 1, "expected the opener to vary across seeds");
+    }
+
+    [Fact]
+    public void Assemble_VisualStyleBlock_VariesByFocusArea()
+    {
+        var slots = BenchmarkSlots();
+
+        var fairness = ImagePromptTemplate.Assemble("Fairness", slots);
+        var pride = ImagePromptTemplate.Assemble("Pride", slots);
+        var camaraderie = ImagePromptTemplate.Assemble("Camaraderie", slots);
+
+        Assert.Contains("bold red geometric accents", fairness);
+        Assert.Contains("gold geometric accents", pride);
+        Assert.Contains("deep blue geometric accents", camaraderie);
+
+        // Different focus areas → different bullet blocks.
+        Assert.DoesNotContain("gold geometric accents", fairness);
+        Assert.DoesNotContain("bold red geometric accents", pride);
+    }
+
+    [Fact]
+    public void Assemble_UnknownFocusArea_FallsBackToDefaultVisualStyle()
+    {
+        var slots = BenchmarkSlots();
+
+        var unknown = ImagePromptTemplate.Assemble("Wellbeing", slots);
+        var nullFocus = ImagePromptTemplate.Assemble(null, slots);
+
+        // Default block is the Fairness block (bold red accents).
+        Assert.Contains("bold red geometric accents", unknown);
+        Assert.Contains("bold red geometric accents", nullFocus);
+    }
+
+    [Theory]
+    [InlineData("Fairness")]
+    [InlineData("Pride")]
+    [InlineData("Camaraderie")]
+    [InlineData("Respect")]
+    [InlineData("Credibility")]
+    [InlineData("Wellbeing")] // unknown → default
+    [InlineData(null)]
+    public void Assemble_AlwaysHasSixBullets_AndKeepsInjectedNumbers(string? focusArea)
+    {
+        var slots = BenchmarkSlots();
+
+        var prompt = ImagePromptTemplate.Assemble(focusArea, slots, variantSeed: "some statement text");
+
+        // Exactly six visual-style bullets, whichever variant was picked.
+        Assert.Equal(6, BulletCount(prompt));
+
+        // The four shared bullets are always present.
+        foreach (var bullet in SharedVisualStyleBullets)
+            Assert.Contains(bullet, prompt);
+
+        // Every injected number survives.
         Assert.Contains("59%", prompt);
         Assert.Contains("16 percentage points", prompt);
         Assert.Contains("(43%)", prompt);
 
-        // The three copy slots are interpolated.
+        // The copy slots are interpolated.
         Assert.Contains(slots.Headline, prompt);
         Assert.Contains(slots.InsightSentence, prompt);
         Assert.Contains(slots.SupportingMessage, prompt);
-        Assert.Contains("celebrating fairness, recognition, and employee value.", prompt);
-
-        // All six fixed visual-style bullets are present, verbatim.
-        foreach (var bullet in FixedVisualStyleBullets)
-            Assert.Contains(bullet, prompt);
     }
 
     [Fact]
-    public void Assemble_BlankFocusArea_FallsBackToFairness()
+    public void Assemble_BlankFocusArea_FallsBackToFairnessInCopy()
     {
         var slots = new PromptCopySlots("Fairness Matters.", "78% of employees agree.", "78% of our people agree.");
 
