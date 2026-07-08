@@ -37,6 +37,22 @@ public class ImagePromptTemplateTests
     private static int BulletCount(string prompt) =>
         prompt.Split('\n').Count(line => line.TrimEnd('\r').StartsWith("* ", StringComparison.Ordinal));
 
+    /// <summary>The six visual-style bullet lines, joined — the block chosen for this prompt.</summary>
+    private static string ExtractBulletBlock(string prompt) =>
+        string.Join(
+            "\n",
+            prompt.Split('\n')
+                .Select(line => line.TrimEnd('\r'))
+                .Where(line => line.StartsWith("* ", StringComparison.Ordinal)));
+
+    // All 12 FocusAreas-sheet categories.
+    private static readonly string[] AllCategories =
+    [
+        "Fairness", "Pride", "Camaraderie", "Respect", "Credibility", "DEI", "Communication",
+        "Engagement Index", "Innovation By All Index", "Leadership Effectiveness Index",
+        "Values Index", "Wellbeing Index",
+    ];
+
     [Fact]
     public void Assemble_IsDeterministic_ForTheSameStatement()
     {
@@ -81,6 +97,45 @@ public class ImagePromptTemplateTests
         // Different focus areas → different bullet blocks.
         Assert.DoesNotContain("gold geometric accents", fairness);
         Assert.DoesNotContain("bold red geometric accents", pride);
+    }
+
+    [Fact]
+    public void Assemble_AllTwelveCategories_ResolveToTwelveDistinctBlocks()
+    {
+        var slots = BenchmarkSlots();
+        var defaultBlock = ExtractBulletBlock(ImagePromptTemplate.Assemble("Fairness", slots));
+
+        var blocks = AllCategories
+            .Select(c => ExtractBulletBlock(ImagePromptTemplate.Assemble(c, slots)))
+            .ToList();
+
+        // Twelve categories → twelve distinct bullet blocks (no accidental duplicate text).
+        Assert.Equal(12, blocks.Count);
+        Assert.Equal(12, blocks.Distinct().Count());
+
+        // Every non-Fairness category has its OWN block (not the default fallback).
+        foreach (var category in AllCategories.Where(c => c != "Fairness"))
+        {
+            var block = ExtractBulletBlock(ImagePromptTemplate.Assemble(category, slots));
+            Assert.NotEqual(defaultBlock, block);
+        }
+    }
+
+    [Theory]
+    [InlineData("* Engagement Index", "Engagement Index")]
+    [InlineData("**Communication", "Communication")]
+    [InlineData("  ** Wellbeing Index ", "Wellbeing Index")]
+    public void Assemble_StripsSheetMarkerPrefix_BeforeLookup(string prefixed, string plain)
+    {
+        var slots = BenchmarkSlots();
+        var defaultBlock = ExtractBulletBlock(ImagePromptTemplate.Assemble("Fairness", slots));
+
+        var prefixedBlock = ExtractBulletBlock(ImagePromptTemplate.Assemble(prefixed, slots));
+        var plainBlock = ExtractBulletBlock(ImagePromptTemplate.Assemble(plain, slots));
+
+        // The prefixed category resolves to the same (non-default) block as the plain one.
+        Assert.Equal(plainBlock, prefixedBlock);
+        Assert.NotEqual(defaultBlock, prefixedBlock);
     }
 
     [Fact]

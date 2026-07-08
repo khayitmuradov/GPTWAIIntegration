@@ -29,8 +29,9 @@ public static class ImagePromptTemplate
     private const string SharedBullet3 = "* Editorial-quality corporate photography";
     private const string SharedBullet4 = "* Great Place To Work inspired design language";
 
-    /// <summary>Six-bullet visual-style block per focus area (case-insensitive). Each has a
-    /// distinct accent colour / mood; unknown focus areas fall back to Fairness.</summary>
+    /// <summary>Six-bullet visual-style block per focus area (case-insensitive). Covers all 12
+    /// FocusAreas-sheet categories, each with a distinct accent colour / mood; unmatched or null
+    /// focus areas fall back to Fairness (should be rare). Look up with the *-stripped category.</summary>
     private static readonly Dictionary<string, string[]> VisualStyleByFocusArea = new(StringComparer.OrdinalIgnoreCase)
     {
         ["Fairness"] =
@@ -63,6 +64,48 @@ public static class ImagePromptTemplate
             "* Clean white background with charcoal and silver geometric accents",
             "* Premium, authoritative LinkedIn campaign aesthetic",
         ],
+        ["DEI"] =
+        [
+            SharedBullet1, SharedBullet2, SharedBullet3, SharedBullet4,
+            "* Bright white background with violet and plum geometric accents",
+            "* Premium, inclusive LinkedIn campaign aesthetic",
+        ],
+        ["Communication"] =
+        [
+            SharedBullet1, SharedBullet2, SharedBullet3, SharedBullet4,
+            "* Clean white background with sky blue geometric accents",
+            "* Premium, open LinkedIn campaign aesthetic",
+        ],
+        ["Engagement Index"] =
+        [
+            SharedBullet1, SharedBullet2, SharedBullet3, SharedBullet4,
+            "* Warm white background with coral geometric accents",
+            "* Premium, vibrant LinkedIn campaign aesthetic",
+        ],
+        ["Innovation By All Index"] =
+        [
+            SharedBullet1, SharedBullet2, SharedBullet3, SharedBullet4,
+            "* Clean white background with emerald green geometric accents",
+            "* Premium, forward-looking LinkedIn campaign aesthetic",
+        ],
+        ["Leadership Effectiveness Index"] =
+        [
+            SharedBullet1, SharedBullet2, SharedBullet3, SharedBullet4,
+            "* Crisp white background with navy geometric accents",
+            "* Premium, commanding LinkedIn campaign aesthetic",
+        ],
+        ["Values Index"] =
+        [
+            SharedBullet1, SharedBullet2, SharedBullet3, SharedBullet4,
+            "* Soft white background with burgundy geometric accents",
+            "* Premium, principled LinkedIn campaign aesthetic",
+        ],
+        ["Wellbeing Index"] =
+        [
+            SharedBullet1, SharedBullet2, SharedBullet3, SharedBullet4,
+            "* Calm white background with sage green geometric accents",
+            "* Premium, restorative LinkedIn campaign aesthetic",
+        ],
     };
 
     private static readonly string[] DefaultVisualStyle = VisualStyleByFocusArea["Fairness"];
@@ -93,14 +136,16 @@ public static class ImagePromptTemplate
     /// </summary>
     public static string Assemble(string? focusArea, PromptCopySlots slots, string? variantSeed = null)
     {
-        var focusAreaLower = string.IsNullOrWhiteSpace(focusArea)
-            ? "fairness"
-            : focusArea.Trim().ToLowerInvariant();
+        // Categories from the FocusAreas sheet can carry a leading "*"/"**" marker — strip it
+        // so "* Engagement Index" matches the "Engagement Index" key (and reads cleanly in copy).
+        var focus = NormalizeFocusArea(focusArea);
 
-        var seed = FirstNonBlank(variantSeed, focusArea) ?? "fairness";
+        var focusAreaLower = string.IsNullOrWhiteSpace(focus) ? "fairness" : focus.ToLowerInvariant();
+
+        var seed = FirstNonBlank(variantSeed, focus) ?? "fairness";
         var opener = Openers[StableHash(seed) % Openers.Length];
 
-        var bullets = focusArea is not null && VisualStyleByFocusArea.TryGetValue(focusArea.Trim(), out var block)
+        var bullets = focus.Length > 0 && VisualStyleByFocusArea.TryGetValue(focus, out var block)
             ? block
             : DefaultVisualStyle;
 
@@ -113,6 +158,10 @@ public static class ImagePromptTemplate
             slots.Headline.Trim(),
             slots.SupportingMessage.Trim());
     }
+
+    /// <summary>Strip a leading "*"/"**" sheet marker and surrounding whitespace; null → "".</summary>
+    private static string NormalizeFocusArea(string? focusArea) =>
+        focusArea?.Trim().TrimStart('*').Trim() ?? string.Empty;
 
     private static string? FirstNonBlank(string? a, string? b)
     {
