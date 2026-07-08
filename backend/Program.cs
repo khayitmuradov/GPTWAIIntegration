@@ -87,7 +87,8 @@ builder.Services.AddHttpClient<OpenAiTextService>(client =>
     if (string.IsNullOrWhiteSpace(apiKey))
     {
         throw new InvalidOperationException(
-            "OpenAI:ApiKey is not configured.");
+            "OpenAI:ApiKeyText is not configured. Set it via the OPENAI__APIKEYTEXT " +
+            "environment variable or user-secrets (see backend/README.md).");
     }
 
     client.DefaultRequestHeaders.Authorization =
@@ -277,9 +278,10 @@ app.MapPost("/api/text/generate", async (
         ImageUrl: imageUrl));
 }).DisableAntiforgery();
 
-// Prompt generation — assembles a brief from Activate+ results + questionnaire
-// answers and asks OpenAI (shared OpenAiTextService) to write the downstream
-// generation prompt. No persistence. On failure: log + 500, no partial prompt.
+// Prompt generation — builds survey facts from Activate+ results + questionnaire answers,
+// asks OpenAI for three copy slots (JSON), and assembles the fixed image-prompt template.
+// No persistence. Copy problems fall back to deterministic C# copy; only genuine
+// transport/auth failures log + 500.
 app.MapPost("/api/prompt/generate", async (
     PromptGenerationRequest request,
     PromptGenerationService promptService,

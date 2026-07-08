@@ -29,6 +29,7 @@ import {
 import { WorkbookSelection } from './import-data-panel/import-data-panel';
 import { PromptAnswers, PromptQuestion } from './prompt-generation.models';
 import { PROMPT_QUESTIONS } from './prompt-generation.data';
+import { buildPromptContext } from './prompt-context';
 import { PromptApiService } from '../../core/api/prompt-api.service';
 import {
   ActivatePlusPromptContext,
@@ -85,10 +86,10 @@ export class ActivatePlusStore {
   /** Currently selected suggestion (defaults to the first). */
   private readonly selectedId = signal(ACTIVATE_PLUS_SUGGESTIONS[0].id);
 
-  // ----- AI Prompt Generation (skeleton; no AI/backend yet) -----
+  // ----- Prompt generation (static questions + server-side prompt assembly) -----
   /** True once the user has started the prompt-generation flow. */
   readonly promptStarted = signal(false);
-  /** True while questions / the prompt are being produced (future async work). */
+  /** True while the prompt is being generated server-side (finishPrompt). */
   readonly promptLoading = signal(false);
   /** The generation-ready prompt, or null until produced. */
   readonly generatedPrompt = signal<string | null>(null);
@@ -289,36 +290,7 @@ export class ActivatePlusStore {
    * insight/highlights — nothing is recomputed here.
    */
   private buildContext(): ActivatePlusPromptContext {
-    const vm = this.vm();
-    const suggestion = vm.selectedSuggestion;
-    // Resolve the dimension by the suggestion's OWN Focus Area. When it doesn't
-    // resolve, send null rather than silently substituting another dimension's
-    // numbers (previously `?? vm.insights[0]`, which mislabelled statement posts).
-    const insight = suggestion.dimensionId
-      ? vm.insights.find((i) => i.id === suggestion.dimensionId) ?? null
-      : null;
-
-    const statement = suggestion.statement;
-
-    return {
-      company: vm.company.name,
-      benchmarkName: this.benchmarkName(),
-      selectedStatement: statement
-        ? {
-            text: statement.text,
-            clientPct: statement.clientPct,
-            benchmarkPct: statement.benchmarkPct,
-            deltaPp: statement.delta,
-          }
-        : null,
-      dimensionScore: insight?.companyScore ?? null,
-      dimensionName: insight?.title ?? null,
-      comparisonText: insight?.comparisonText ?? null,
-      suggestion: {
-        title: suggestion.title,
-        category: suggestion.category ?? null,
-      },
-    };
+    return buildPromptContext(this.vm(), this.benchmarkName());
   }
 
   /**

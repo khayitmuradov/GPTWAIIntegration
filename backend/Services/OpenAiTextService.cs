@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 
 namespace GPTW.Plus.Api.Services;
 
@@ -51,10 +52,12 @@ public sealed class OpenAiTextService
         """;
 
     private readonly HttpClient httpClient;
+    private readonly ILogger<OpenAiTextService> logger;
 
-    public OpenAiTextService(HttpClient httpClient)
+    public OpenAiTextService(HttpClient httpClient, ILogger<OpenAiTextService> logger)
     {
         this.httpClient = httpClient;
+        this.logger = logger;
     }
 
     public Task<string> GenerateMarketingTextAsync(
@@ -143,10 +146,13 @@ public sealed class OpenAiTextService
         if (jsonMode) payload["response_format"] = new { type = "json_object" };
         if (maxTokens is int max) payload["max_tokens"] = max;
 
-        using var content = new StringContent(
-            JsonSerializer.Serialize(payload),
-            Encoding.UTF8,
-            "application/json");
+        var body = JsonSerializer.Serialize(payload);
+
+        // Serializing the messages array is only worth it when Debug logging is on.
+        if (logger.IsEnabled(LogLevel.Debug))
+            logger.LogDebug("OpenAI request messages: {Messages}", JsonSerializer.Serialize(messages));
+
+        using var content = new StringContent(body, Encoding.UTF8, "application/json");
 
         using var response = await httpClient.PostAsync(
             "chat/completions",
@@ -169,6 +175,9 @@ public sealed class OpenAiTextService
                 .GetProperty("message")
                 .GetProperty("content")
                 .GetString();
+
+        if (logger.IsEnabled(LogLevel.Debug))
+            logger.LogDebug("OpenAI response content: {Content}", generatedText);
 
         return generatedText?.Trim()
             ?? "Failed to generate text.";

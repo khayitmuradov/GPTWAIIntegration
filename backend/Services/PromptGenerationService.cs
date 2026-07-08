@@ -18,11 +18,6 @@ namespace GPTW.Plus.Api.Services;
 /// </summary>
 public sealed class PromptGenerationService
 {
-    // When false (inspection mode), the OpenAI call is skipped and the endpoint echoes the
-    // exact facts that WOULD be sent to the model. When true, the slots are generated and the
-    // assembled prompt is returned.
-    private static readonly bool CallOpenAi = true;
-
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     // Every distinct run of digits in the model copy must be one of the supplied numbers.
@@ -41,10 +36,6 @@ public sealed class PromptGenerationService
     {
         var facts = BuildFacts(request);
         var factsMessage = BuildFactsMessage(facts);
-
-        // With OpenAI disabled the request goes nowhere — return the facts (payload) as-is.
-        if (!CallOpenAi)
-            return new PromptGenerationResponse(factsMessage);
 
         // Attempt 1. A transport/auth failure inside GeneratePromptSlotsAsync throws and is
         // allowed to bubble to the endpoint (→ 500). Copy problems never surface as errors.
