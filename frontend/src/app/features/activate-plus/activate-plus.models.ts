@@ -57,6 +57,13 @@ export interface SuggestedPost {
   category: string;
   /** The Trust Insight this story is built from (drives the indicator colour). */
   insightId: string;
+  /**
+   * The parent Focus-Area/dimension id (the owning TrustInsight.id), or null when
+   * the post can't be resolved to a dimension. Used by prompt generation to read
+   * the correct dimension's score/comparison instead of falling back to another
+   * dimension's numbers. Presentation (accent colour) still keys off insightId.
+   */
+  dimensionId: string | null;
   /** The generated content to preview when this suggestion is selected. */
   preview: GeneratedPreview;
   /**

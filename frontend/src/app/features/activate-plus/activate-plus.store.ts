@@ -9,7 +9,7 @@ import { buildActivatePlusBrief } from './activate-plus.brief';
 import { buildCompanyProfile } from './activate-plus.company';
 import { buildStatementSuggestedPosts } from './suggestions/statement-suggested-post-builder';
 import { ActivatePlusImportService } from './import/activate-plus-import.service';
-import { buildStatementScores, StatementScore } from './calculation/statement-score-builder';
+import { buildStatementScores } from './calculation/statement-score-builder';
 import {
   buildDimensionSummaries,
   buildStatementDimensionMap,
@@ -34,7 +34,6 @@ import {
   ActivatePlusPromptContext,
   GeneratePromptRequest,
   PromptQuestionAnswer,
-  PromptStatementEvidence,
 } from '../../core/models/prompt.models';
 import { ToastService } from '../../core/services/toast.service';
 
@@ -150,9 +149,15 @@ export class ActivatePlusStore {
   /** Suggested posts generated from the imported Statement Highlights, or null. */
   readonly generatedSuggestions = computed<SuggestedPost[] | null>(() => {
     const highlights = this.statementHighlights();
-    return highlights
-      ? buildStatementSuggestedPosts(highlights, this.companyProfile(), this.benchmarkLabel())
-      : null;
+    if (!highlights) return null;
+    const trust = this.trustIndexWorkbook();
+    const dimensionByStatement = trust ? buildStatementDimensionMap(trust) : null;
+    return buildStatementSuggestedPosts(
+      highlights,
+      this.companyProfile(),
+      this.benchmarkLabel(),
+      dimensionByStatement,
+    );
   });
 
   /**
@@ -299,30 +304,46 @@ export class ActivatePlusStore {
    */
   private buildContext(): ActivatePlusPromptContext {
     const vm = this.vm();
-    const highlights = this.statementHighlights();
     const suggestion = vm.selectedSuggestion;
-    // The already-calculated dimension insight behind the selected suggestion
-    // (same resolution as buildBrief) — read straight from the view model, never recomputed.
-    const insight = vm.insights.find((i) => i.id === suggestion.insightId) ?? vm.insights[0];
+    // Resolve the dimension by the suggestion's OWN Focus Area. When it doesn't
+    // resolve, send null rather than silently substituting another dimension's
+    // numbers (previously `?? vm.insights[0]`, which mislabelled statement posts).
+    const insight = suggestion.dimensionId
+      ? vm.insights.find((i) => i.id === suggestion.dimensionId) ?? null
+      : null;
 
-    const toEvidence = (list: StatementScore[]): PromptStatementEvidence[] =>
-      list.slice(0, 5).map((s) => ({ text: s.text, score: s.clientPct }));
+    const statement = suggestion.statement;
 
     return {
       company: vm.company.name,
-      benchmarkLabel: this.benchmarkLabel() || null,
-      respondentCount: this.respondentCount(),
+      benchmarkName: this.benchmarkName(),
+      selectedStatement: statement
+        ? {
+            text: statement.text,
+            clientPct: statement.clientPct,
+            benchmarkPct: statement.benchmarkPct,
+            deltaPp: statement.delta,
+          }
+        : null,
       dimensionScore: insight?.companyScore ?? null,
+      dimensionName: insight?.title ?? null,
       comparisonText: insight?.comparisonText ?? null,
       suggestion: {
         title: suggestion.title,
         category: suggestion.category ?? null,
-        headline: suggestion.preview.headline ?? null,
-        score: suggestion.preview.score ?? null,
       },
-      strengths: toEvidence(highlights?.strongestStatements ?? []),
-      opportunities: toEvidence(highlights?.biggestOpportunities ?? []),
     };
+  }
+
+  /**
+   * The benchmark cohort name for copy, derived from the display label
+   * (e.g. "UK Best Workplaces Benchmark" → "UK Best Workplaces"). Falls back to
+   * "sector benchmark" when no benchmark has been resolved.
+   */
+  private benchmarkName(): string {
+    const label = this.benchmarkLabel().trim();
+    if (!label) return 'sector benchmark';
+    return label.replace(/\s*benchmark\s*$/i, '').trim() || 'sector benchmark';
   }
 
   /** Assemble the prompt-generation request from the shared context + the answers. */

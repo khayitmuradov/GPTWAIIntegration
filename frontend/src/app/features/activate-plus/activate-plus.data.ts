@@ -51,6 +51,7 @@ export const ACTIVATE_PLUS_SUGGESTIONS: SuggestedPost[] = [
     title: 'Celebrate your Psychological Safety score',
     category: 'Culture',
     insightId: 'psych-safety',
+    dimensionId: 'psych-safety',
     preview: {
       score: '84%',
       headline: '84% of our people say Acme Corp is a psychologically safe place to work.',
@@ -65,6 +66,7 @@ export const ACTIVATE_PLUS_SUGGESTIONS: SuggestedPost[] = [
     title: 'Highlight your leadership trust gains',
     category: 'Leadership',
     insightId: 'leadership-trust',
+    dimensionId: 'leadership-trust',
     preview: {
       score: '78%',
       headline: '78% of our people trust the people they work for at Acme Corp.',
@@ -79,6 +81,7 @@ export const ACTIVATE_PLUS_SUGGESTIONS: SuggestedPost[] = [
     title: 'Share your pride milestone',
     category: 'Recognition',
     insightId: 'pride',
+    dimensionId: 'pride',
     preview: {
       score: '91%',
       headline: '91% of our people are proud to tell others they work at Acme Corp.',

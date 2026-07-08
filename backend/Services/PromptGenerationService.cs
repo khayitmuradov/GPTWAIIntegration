@@ -108,18 +108,11 @@ public sealed class PromptGenerationService
         }
 
         // Top achievement — the single standout statement + its score.
-        var achievement = TopAchievement(suggestion, context.Strengths);
+        var achievement = TopAchievement(context.SelectedStatement);
         if (achievement is not null)
         {
             sb.AppendLine();
             sb.AppendLine($"Top achievement: {achievement}");
-        }
-
-        // Only include respondent count when it lends credibility.
-        if (context.RespondentCount is int count and > 0)
-        {
-            sb.AppendLine();
-            sb.AppendLine($"Based on {count} employee responses.");
         }
 
         return sb.ToString();
@@ -135,15 +128,12 @@ public sealed class PromptGenerationService
             : $"{suggestion.Title} ({suggestion.Category})";
     }
 
-    /// <summary>The single top statement (text + score); falls back to the suggestion headline.</summary>
-    private static string? TopAchievement(
-        PromptSuggestion? suggestion,
-        IReadOnlyList<PromptStatementEvidence> strengths)
+    /// <summary>The selected statement rendered as "text (client% favourable)", or null.</summary>
+    private static string? TopAchievement(PromptSelectedStatement? statement)
     {
-        if (strengths is { Count: > 0 } && !string.IsNullOrWhiteSpace(strengths[0].Text))
-            return $"\"{strengths[0].Text}\" ({strengths[0].Score}% favourable)";
-
-        return string.IsNullOrWhiteSpace(suggestion?.Headline) ? null : suggestion!.Headline;
+        if (statement is null || string.IsNullOrWhiteSpace(statement.Text))
+            return null;
+        return $"\"{statement.Text}\" ({statement.ClientPct}% favourable)";
     }
 
     /// <summary>The chosen option label for a question id, or a fallback.</summary>

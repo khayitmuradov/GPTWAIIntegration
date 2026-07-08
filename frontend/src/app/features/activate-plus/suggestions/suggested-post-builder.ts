@@ -51,6 +51,7 @@ export function buildSuggestedPosts(
     title: titleFor(insight.title),
     category: insight.title,
     insightId: insight.id,
+    dimensionId: insight.id, // dimension-driven posts are their own Focus Area
     preview: buildPreview(insight, trustIndex, benchmark),
   }));
 }

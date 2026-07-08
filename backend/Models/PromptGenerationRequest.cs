@@ -9,29 +9,30 @@ public sealed record PromptGenerationRequest(
     ActivatePlusPromptContext Context,
     IReadOnlyList<PromptQuestionAnswer> Answers);
 
-/// <summary>Calculated Activate+ context that frames the prompt.</summary>
+/// <summary>Calculated Activate+ context that frames the prompt. All numbers are
+/// passed through from the calculated TrustInsight/StatementScore — NOT recomputed here.</summary>
 public sealed record ActivatePlusPromptContext(
     string Company,
-    string? BenchmarkLabel,
-    int? RespondentCount,
-    // Passed through from the selected TrustInsight — NOT recomputed here.
+    // Benchmark cohort name, e.g. "UK Best Workplaces" (fallback "sector benchmark").
+    string BenchmarkName,
+    // The selected suggestion's statement, or null for dimension-level suggestions.
+    PromptSelectedStatement? SelectedStatement,
     int? DimensionScore,
+    string? DimensionName,
     string? ComparisonText,
-    PromptSuggestion? Suggestion,
-    IReadOnlyList<PromptStatementEvidence> Strengths,
-    IReadOnlyList<PromptStatementEvidence> Opportunities);
+    PromptSuggestion? Suggestion);
 
 /// <summary>The suggestion the user is building content around.</summary>
 public sealed record PromptSuggestion(
     string Title,
-    string? Category,
-    string? Headline,
-    string? Score);
+    string? Category);
 
-/// <summary>One statement and its favourable score, used as supporting evidence.</summary>
-public sealed record PromptStatementEvidence(
+/// <summary>The specific statement behind the selected suggestion (all integers).</summary>
+public sealed record PromptSelectedStatement(
     string Text,
-    int Score);
+    int ClientPct,
+    int BenchmarkPct,
+    int DeltaPp);
 
 /// <summary>
 /// One answered clarifying question. Labels are included so the server can compose
