@@ -39,9 +39,29 @@ public sealed class QuestionGenerationService
         ActivatePlusPromptContext context,
         CancellationToken ct)
     {
-        var contextBrief = PromptGenerationService.BuildContext(context);
-        var json = await openAiText.GenerateClarifyingQuestionsAsync(contextBrief, ct);
+        var json = await openAiText.GenerateClarifyingQuestionsAsync(BuildContext(context), ct);
         return Map(Parse(json));
+    }
+
+    /// <summary>Compact context for question generation. (Removed with this service in Phase 4.)</summary>
+    private static string BuildContext(ActivatePlusPromptContext context)
+    {
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine($"Company: {(string.IsNullOrWhiteSpace(context.Company) ? "the company" : context.Company)}");
+
+        var focus = context.Suggestion?.Category ?? context.DimensionName;
+        if (!string.IsNullOrWhiteSpace(focus))
+            sb.AppendLine($"Focus area: {focus}");
+
+        if (context.SelectedStatement is { } stmt)
+            sb.AppendLine($"Top statement: \"{stmt.Text}\" ({stmt.ClientPct}% favourable)");
+        else if (context.DimensionScore is int score)
+            sb.AppendLine($"Dimension score: {score}% favourable");
+
+        if (!string.IsNullOrWhiteSpace(context.ComparisonText))
+            sb.AppendLine($"Benchmark comparison: {context.ComparisonText}");
+
+        return sb.ToString();
     }
 
     private static IReadOnlyList<RawQuestion> Parse(string json)

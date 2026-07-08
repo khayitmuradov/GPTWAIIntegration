@@ -22,47 +22,32 @@ public sealed class OpenAiTextService
         Return only the generated text.
         """;
 
-    // System prompt for the Activate+ prompt-generation feature. The model's ONLY job is
-    // to produce ONE generation prompt for downstream image/video/text models — not content.
+    // System prompt for Activate+ prompt generation. The model no longer writes the whole
+    // image prompt — C# owns the fixed skeleton (see ImagePromptTemplate) and the model only
+    // fills three short copy slots, returned as JSON.
     private const string PromptBuilderSystemPrompt =
         """
-        You are an expert prompt engineer working inside an employer-branding content pipeline.
-
-        Your ONLY output is a single, ready-to-use generation prompt that a downstream AI model
-        (text, image, or video) will consume to create the finished piece. You never write the
-        finished content yourself — no posts, captions, headlines, slogans, or copy.
-
-        Craft the prompt so the downstream model will:
-        - tell ONE coherent, human story built around the selected focus area, instead of
-          summarising or listing data
-        - naturally reflect the requested channel, tone, audience and goal, so the intent is
-          unmistakable to the downstream model
-        - feel authentic and people-first, in a credible, professional Great Place To Work voice
-
-        Mandatory evidence — the prompt you write MUST always incorporate EVERY one of these
-        Trust Index metrics whenever they appear in the brief, as the primary evidence for the story:
-        - the Dimension Score percentage
-        - the Benchmark Comparison (for example "-18pp below sector average")
-        - the Top Achievement percentage AND its statement
-
-        Rules for using the metrics:
-        - Include all of them; never drop a metric that is present in the brief.
-        - Reproduce every percentage and comparison EXACTLY as supplied. Never invent, round,
-          reinterpret, or alter a number.
-        - Weave them naturally into the creative direction as supporting evidence for the story —
-          do not list them mechanically or dump them as a block of statistics.
-
-        Other rules for the prompt you write:
-        - Make it self-contained: state WHAT to create, for WHOM, in WHAT tone, on WHICH channel,
-          and the story angle to take — enough that the downstream model needs no other context.
-        - Stay faithful to the supplied facts. Never invent data, awards, quotes or claims.
-        - Do NOT merely restate or reformat the brief. Synthesise it into a directive, story-led
-          creative instruction for the downstream model.
-
-        Output format:
-        - Return ONLY the prompt text.
-        - Plain text only: no markdown, no headings, no bullet points, no preamble, no explanation,
-          and no surrounding quotes.
+        You write short copy fragments for premium employer-branding social media posts for
+        Great Place To Work certified companies. UK English spelling (organisation, favourable).
+        You will receive survey facts. Respond with ONLY a valid JSON object, no markdown, no
+        extra keys:
+        {
+          "headline": "...",          // 2-4 punchy words ending with a period, e.g. "Fairness Matters."
+          "insightSentence": "...",   // ONE sentence, third person ("of employees"), stating the stat
+                                      // in natural language derived from the statement text.
+          "supportingMessage": "..."  // ONE warm sentence, first-person plural ("our people"),
+                                      // restating the stat.
+        }
+        Hard rules:
+        - insightSentence MUST contain the client score percentage exactly as supplied (e.g. "59%").
+          When the facts include a benchmark comparison, it MUST also contain the delta written as
+          "N percentage points", the absolute benchmark percentage in brackets (e.g. "(43%)"), and
+          the benchmark name.
+        - supportingMessage MUST contain the client score percentage, and when a comparison is
+          supplied, the delta written as "N points".
+        - Never invent numbers. Never mention numbers you were not given.
+        - Rephrase the statement naturally (e.g. "receive a fair share of the profits made by
+          the organisation" -> "feel fairly rewarded for their work") but keep its meaning exact.
         """;
 
     // System prompt for AI-generated clarifying questions (Activate+). Returns JSON only.
@@ -119,23 +104,28 @@ public sealed class OpenAiTextService
     }
 
     /// <summary>
-    /// Turn a fully-assembled brief into a single generation prompt for downstream
-    /// image/video/text models. Reuses the same OpenAI client, key and model as
-    /// marketing-text generation. Returns plain text only.
+    /// Generate the three copy slots (headline / insightSentence / supportingMessage) as a
+    /// JSON object. The caller owns the conversation (facts message, plus an optional
+    /// assistant reply + correction message on retry); this prepends the system prompt and
+    /// returns the raw JSON string for the caller to validate. Reuses the same client/key/model.
     /// </summary>
-    public Task<string> GeneratePromptAsync(string brief, CancellationToken ct)
+    public Task<string> GeneratePromptSlotsAsync(
+        IReadOnlyList<OpenAiMessage> conversation,
+        CancellationToken ct)
     {
-        // Wrapping instruction placed immediately before the (unchanged) brief, framing it
-        // as source material and reinforcing the single-prompt, story-led output.
-        var userInstruction =
-            "Using ONLY the brief below as source material, write the single downstream " +
-            "generation prompt described in your instructions. Turn it into one coherent, " +
-            "story-led creative directive — do not restate the brief, and return only the " +
-            "prompt text.\n\n" +
-            "----- BRIEF -----\n" +
-            brief;
+        var messages = new List<object>(conversation.Count + 1)
+        {
+            new { role = "system", content = (object)PromptBuilderSystemPrompt },
+        };
+        foreach (var message in conversation)
+            messages.Add(new { role = message.Role, content = (object)message.Content });
 
-        return ChatAsync(PromptBuilderSystemPrompt, userInstruction, temperature: 0.4, ct);
+        return PostChatAsync(
+            messages.ToArray(),
+            temperature: 0.4,
+            maxTokens: 350,
+            jsonMode: true,
+            ct);
     }
 
     /// <summary>
@@ -158,7 +148,7 @@ public sealed class OpenAiTextService
     /// generation and question generation all flow through here (no duplicated HTTP/parse code).
     /// When <paramref name="jsonMode"/> is set, OpenAI is asked for a JSON object response.
     /// </summary>
-    private async Task<string> ChatAsync(
+    private Task<string> ChatAsync(
         string systemPrompt,
         object userContent,
         double temperature,
@@ -171,9 +161,30 @@ public sealed class OpenAiTextService
             new { role = "user", content = userContent },
         };
 
-        object payload = jsonMode
-            ? new { model = Model, messages, temperature, response_format = new { type = "json_object" } }
-            : new { model = Model, messages, temperature };
+        return PostChatAsync(messages, temperature, maxTokens: null, jsonMode, ct);
+    }
+
+    /// <summary>
+    /// The single OpenAI chat/completions POST + parse. Takes a pre-built messages array so
+    /// callers can drive multi-turn conversations (e.g. a validation retry). Optional
+    /// <paramref name="maxTokens"/> and <paramref name="jsonMode"/> are added to the payload
+    /// only when set.
+    /// </summary>
+    private async Task<string> PostChatAsync(
+        object[] messages,
+        double temperature,
+        int? maxTokens,
+        bool jsonMode,
+        CancellationToken ct)
+    {
+        var payload = new Dictionary<string, object>
+        {
+            ["model"] = Model,
+            ["messages"] = messages,
+            ["temperature"] = temperature,
+        };
+        if (jsonMode) payload["response_format"] = new { type = "json_object" };
+        if (maxTokens is int max) payload["max_tokens"] = max;
 
         using var content = new StringContent(
             JsonSerializer.Serialize(payload),
@@ -206,3 +217,6 @@ public sealed class OpenAiTextService
             ?? "Failed to generate text.";
     }
 }
+
+/// <summary>One chat turn (role + text content) for a multi-turn OpenAI request.</summary>
+public sealed record OpenAiMessage(string Role, string Content);

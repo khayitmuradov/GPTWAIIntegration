@@ -1,28 +1,28 @@
 using System.Text;
+using System.Text.Json;
 using GPTW.Plus.Api.Models;
 
 namespace GPTW.Plus.Api.Services;
 
 /// <summary>
-/// Produces a downstream generation prompt from Activate+ results + questionnaire
-/// answers.
+/// Produces the downstream image-generation prompt from Activate+ results + questionnaire
+/// answers using a fixed template + JSON slot-filling:
 ///
-/// This service does NOT talk to OpenAI directly — it distills the request into a
-/// compact, story-focused brief and hands it to the shared
-/// <see cref="OpenAiTextService"/> (same client, key and model as the rest of the
-/// app), which writes the prompt. No recalculation, no persistence.
+///   1. Distil the request into plain survey facts (BuildFacts / BuildFactsMessage).
+///   2. Ask <see cref="OpenAiTextService"/> for three short copy slots as JSON.
+///   3. Interpolate the slots into the fixed <see cref="ImagePromptTemplate"/> skeleton.
 ///
-/// The brief deliberately carries only the essentials (company, selected focus,
-/// one headline result + benchmark, one top achievement, and the questionnaire
-/// answers) rather than the full strengths/opportunities data dump, so the model
-/// grasps the main story without being overwhelmed.
+/// C# owns the prompt skeleton and every number; the model only writes copy. No
+/// recalculation, no persistence.
 /// </summary>
 public sealed class PromptGenerationService
 {
     // When false (inspection mode), the OpenAI call is skipped and the endpoint echoes the
-    // exact brief that WOULD be sent to the model. When true, the brief is sent to OpenAI and
-    // the model-authored prompt is returned.
+    // exact facts that WOULD be sent to the model. When true, the slots are generated and the
+    // assembled prompt is returned.
     private static readonly bool CallOpenAi = true;
+
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     private readonly OpenAiTextService openAiText;
 
@@ -35,105 +35,141 @@ public sealed class PromptGenerationService
         PromptGenerationRequest request,
         CancellationToken ct)
     {
-        var brief = BuildBrief(request);
+        var facts = BuildFacts(request);
+        var factsMessage = BuildFactsMessage(facts);
 
-        // With OpenAI disabled the request goes nowhere — return the brief (payload) as-is.
-        var prompt = CallOpenAi
-            ? await openAiText.GeneratePromptAsync(brief, ct)
-            : brief;
+        // With OpenAI disabled the request goes nowhere — return the facts (payload) as-is.
+        if (!CallOpenAi)
+            return new PromptGenerationResponse(factsMessage);
 
+        var conversation = new List<OpenAiMessage> { new("user", factsMessage) };
+        var json = await openAiText.GeneratePromptSlotsAsync(conversation, ct);
+
+        var slots = ParseSlots(json);
+        var prompt = ImagePromptTemplate.Assemble(facts.FocusArea, slots);
         return new PromptGenerationResponse(prompt);
     }
 
-    /// <summary>
-    /// Assemble the compact "AI context" (the OpenAI user message). Only the story
-    /// essentials — no strength/opportunity lists, no long percentage dumps, no
-    /// repeated statistics. This is only the INPUT; the model writes the prompt.
-    /// </summary>
-    private static string BuildBrief(PromptGenerationRequest request)
+    /// <summary>Deserialize the copy slots (case-insensitive; tolerates ```json fences).</summary>
+    private static PromptCopySlots ParseSlots(string json)
     {
+        PromptCopySlots? slots;
+        try
+        {
+            slots = JsonSerializer.Deserialize<PromptCopySlots>(StripFences(json), JsonOptions);
+        }
+        catch (JsonException ex)
+        {
+            throw new InvalidOperationException($"Prompt slot generation returned invalid JSON: {json}", ex);
+        }
+
+        if (slots is null
+            || string.IsNullOrWhiteSpace(slots.Headline)
+            || string.IsNullOrWhiteSpace(slots.InsightSentence)
+            || string.IsNullOrWhiteSpace(slots.SupportingMessage))
+        {
+            throw new InvalidOperationException($"Prompt slot generation returned incomplete JSON: {json}");
+        }
+
+        return slots;
+    }
+
+    /// <summary>Strip a leading/trailing markdown code fence (```json … ```), if present.</summary>
+    private static string StripFences(string json)
+    {
+        var trimmed = json.Trim();
+        if (!trimmed.StartsWith("```", StringComparison.Ordinal))
+            return trimmed;
+
+        var firstNewline = trimmed.IndexOf('\n');
+        if (firstNewline >= 0)
+            trimmed = trimmed[(firstNewline + 1)..];
+        if (trimmed.EndsWith("```", StringComparison.Ordinal))
+            trimmed = trimmed[..^3];
+
+        return trimmed.Trim();
+    }
+
+    /// <summary>The plain survey facts sent to the model (numbers only; no prose).</summary>
+    private static string BuildFactsMessage(PromptFacts facts)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine($"Company: {facts.Company}");
+        sb.AppendLine($"Focus area: {facts.FocusArea}");
+
+        if (facts.StatementText is not null)
+        {
+            sb.AppendLine($"Statement: \"{facts.StatementText}\"");
+            sb.AppendLine($"Client score: {facts.ClientPct}%");
+        }
+        else
+        {
+            sb.AppendLine($"Dimension score: {facts.ClientPct}%");
+        }
+
+        if (facts.IncludeBenchmark && facts.BenchmarkPct is int benchmarkPct && facts.DeltaPp is int deltaPp)
+        {
+            sb.AppendLine($"Benchmark ({facts.BenchmarkName}): {benchmarkPct}%");
+            sb.AppendLine($"Delta: {deltaPp}pp");
+        }
+
+        sb.AppendLine($"Include benchmark comparison: {(facts.IncludeBenchmark ? "yes" : "no")}");
+        sb.AppendLine($"Tone: {facts.Tone} / Audience: {facts.Audience} / Channel: {facts.Channel} / Goal: {facts.Goal}");
+
+        return sb.ToString();
+    }
+
+    /// <summary>
+    /// Normalise the request into the facts both the model prompt and the deterministic
+    /// fallback consume. Benchmark comparison is included only for statement-level suggestions
+    /// with a delta of at least 3pp; dimension-level suggestions use the dimension score as the
+    /// stat with no benchmark numbers.
+    /// </summary>
+    private static PromptFacts BuildFacts(PromptGenerationRequest request)
+    {
+        var ctx = request.Context;
         var answers = request.Answers ?? [];
+
         var channel = LabelFor(answers, "content-type", "social media post");
         var tone = LabelFor(answers, "tone", "professional");
         var audience = LabelFor(answers, "audience", "employees");
         var goal = LabelFor(answers, "goal", "celebrate strengths");
 
-        var sb = new StringBuilder();
-        sb.Append(BuildContext(request.Context));
-        sb.AppendLine();
-        sb.AppendLine("Content brief:");
-        sb.AppendLine($"- Channel: {channel}");
-        sb.AppendLine($"- Tone: {tone}");
-        sb.AppendLine($"- Audience: {audience}");
-        sb.AppendLine($"- Goal: {goal}");
+        var company = Fallback(ctx.Company, "the company");
+        var focusArea = FirstNonBlank(ctx.Suggestion?.Category, ctx.DimensionName) ?? "fairness";
+        var benchmarkName = Fallback(ctx.BenchmarkName, "sector benchmark");
 
-        return sb.ToString();
-    }
-
-    /// <summary>
-    /// The compact "AI context" shared by prompt generation and question generation:
-    /// company, selected focus, dimension score + benchmark comparison, one top
-    /// achievement, and respondent count. Excludes the questionnaire answers. Reused by
-    /// QuestionGenerationService so both features frame the model with the same context.
-    /// </summary>
-    public static string BuildContext(ActivatePlusPromptContext context)
-    {
-        var suggestion = context.Suggestion;
-
-        var sb = new StringBuilder();
-        sb.AppendLine($"Company: {Fallback(context.Company, "the company")}");
-
-        // Selected focus area (title + category) — the angle the user chose.
-        var focus = FocusArea(suggestion);
-        if (focus is not null)
+        if (ctx.SelectedStatement is { } stmt)
         {
-            sb.AppendLine();
-            sb.AppendLine($"Focus area: {focus}");
+            return new PromptFacts(
+                Company: company,
+                FocusArea: focusArea,
+                StatementText: stmt.Text,
+                ClientPct: stmt.ClientPct,
+                BenchmarkPct: stmt.BenchmarkPct,
+                DeltaPp: stmt.DeltaPp,
+                BenchmarkName: benchmarkName,
+                IncludeBenchmark: stmt.DeltaPp >= 3,
+                Tone: tone,
+                Audience: audience,
+                Channel: channel,
+                Goal: goal);
         }
 
-        // Dimension score + benchmark comparison — passed through from the selected
-        // TrustInsight (already calculated in Activate+, never recomputed here).
-        if (context.DimensionScore is int dimensionScore)
-        {
-            sb.AppendLine();
-            sb.AppendLine("Dimension score:");
-            sb.AppendLine($"{dimensionScore}% favourable");
-        }
-
-        if (!string.IsNullOrWhiteSpace(context.ComparisonText))
-        {
-            sb.AppendLine();
-            sb.AppendLine("Benchmark comparison:");
-            sb.AppendLine(context.ComparisonText);
-        }
-
-        // Top achievement — the single standout statement + its score.
-        var achievement = TopAchievement(context.SelectedStatement);
-        if (achievement is not null)
-        {
-            sb.AppendLine();
-            sb.AppendLine($"Top achievement: {achievement}");
-        }
-
-        return sb.ToString();
-    }
-
-    /// <summary>"Title (Category)" when a category is present, else just the title.</summary>
-    private static string? FocusArea(PromptSuggestion? suggestion)
-    {
-        if (suggestion is null || string.IsNullOrWhiteSpace(suggestion.Title))
-            return null;
-        return string.IsNullOrWhiteSpace(suggestion.Category)
-            ? suggestion.Title
-            : $"{suggestion.Title} ({suggestion.Category})";
-    }
-
-    /// <summary>The selected statement rendered as "text (client% favourable)", or null.</summary>
-    private static string? TopAchievement(PromptSelectedStatement? statement)
-    {
-        if (statement is null || string.IsNullOrWhiteSpace(statement.Text))
-            return null;
-        return $"\"{statement.Text}\" ({statement.ClientPct}% favourable)";
+        // Dimension-level suggestion: no single statement, so use the dimension score.
+        return new PromptFacts(
+            Company: company,
+            FocusArea: focusArea,
+            StatementText: null,
+            ClientPct: ctx.DimensionScore ?? 0,
+            BenchmarkPct: null,
+            DeltaPp: null,
+            BenchmarkName: benchmarkName,
+            IncludeBenchmark: false,
+            Tone: tone,
+            Audience: audience,
+            Channel: channel,
+            Goal: goal);
     }
 
     /// <summary>The chosen option label for a question id, or a fallback.</summary>
@@ -147,4 +183,22 @@ public sealed class PromptGenerationService
 
     private static string Fallback(string? value, string fallback) =>
         string.IsNullOrWhiteSpace(value) ? fallback : value;
+
+    private static string? FirstNonBlank(params string?[] values) =>
+        values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v))?.Trim();
+
+    /// <summary>The normalised facts distilled from a prompt-generation request.</summary>
+    private sealed record PromptFacts(
+        string Company,
+        string FocusArea,
+        string? StatementText,
+        int ClientPct,
+        int? BenchmarkPct,
+        int? DeltaPp,
+        string BenchmarkName,
+        bool IncludeBenchmark,
+        string Tone,
+        string Audience,
+        string Channel,
+        string Goal);
 }
