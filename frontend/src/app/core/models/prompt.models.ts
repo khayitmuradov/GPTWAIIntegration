@@ -4,6 +4,7 @@
  * These mirror the backend records (GPTW.Plus.Api.Models.PromptGeneration*).
  * Property names are camelCase to match ASP.NET Core's web JSON defaults.
  */
+import { BrandProfile } from './brand-profile.models';
 
 /** The suggestion the user is building content around. */
 export interface PromptSuggestion {
@@ -37,6 +38,8 @@ export interface ActivatePlusPromptContext {
   /** Selected dimension's comparison line, passed through from the TrustInsight (null if unresolved). */
   comparisonText: string | null;
   suggestion: PromptSuggestion | null;
+  /** Optional brand profile to steer generation; null → current behavior. */
+  brandProfile: BrandProfile | null;
 }
 
 /** One answered clarifying question (labels included so the server needn't map ids). */

@@ -5,6 +5,7 @@
  */
 import { ActivatePlusViewModel } from './activate-plus.models';
 import { ActivatePlusPromptContext } from '../../core/models/prompt.models';
+import { BrandProfile } from '../../core/models/brand-profile.models';
 
 /**
  * Build the prompt context from the view model + the resolved benchmark name.
@@ -16,6 +17,7 @@ import { ActivatePlusPromptContext } from '../../core/models/prompt.models';
 export function buildPromptContext(
   vm: ActivatePlusViewModel,
   benchmarkName: string,
+  brandProfile: BrandProfile | null = null,
 ): ActivatePlusPromptContext {
   const suggestion = vm.selectedSuggestion;
   const insight = suggestion.dimensionId
@@ -42,5 +44,6 @@ export function buildPromptContext(
       title: suggestion.title,
       category: suggestion.category ?? null,
     },
+    brandProfile,
   };
 }

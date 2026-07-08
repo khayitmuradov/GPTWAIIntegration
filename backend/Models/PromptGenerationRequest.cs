@@ -20,7 +20,9 @@ public sealed record ActivatePlusPromptContext(
     int? DimensionScore,
     string? DimensionName,
     string? ComparisonText,
-    PromptSuggestion? Suggestion);
+    PromptSuggestion? Suggestion,
+    // Optional brand profile to steer generation; null → current behavior.
+    BrandProfile? BrandProfile = null);
 
 /// <summary>The suggestion the user is building content around.</summary>
 public sealed record PromptSuggestion(

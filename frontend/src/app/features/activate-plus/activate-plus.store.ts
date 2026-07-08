@@ -388,7 +388,7 @@ export class ActivatePlusStore {
    * recomputed here.
    */
   private buildContext(): ActivatePlusPromptContext {
-    return buildPromptContext(this.vm(), this.benchmarkName());
+    return buildPromptContext(this.vm(), this.benchmarkName(), this.brandProfile());
   }
 
   /**

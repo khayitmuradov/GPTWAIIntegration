@@ -61,7 +61,7 @@ public sealed class PromptGenerationService
         // Deterministic C#-built copy — always valid, never an error for the user.
         var fallback = BuildFallbackSlots(facts);
         return new PromptGenerationResponse(
-            ImagePromptTemplate.Assemble(facts.FocusArea, fallback, variantSeed: facts.StatementText));
+            ImagePromptTemplate.Assemble(facts.FocusArea, fallback, variantSeed: facts.StatementText, brand: facts.Brand));
     }
 
     /// <summary>
@@ -85,7 +85,7 @@ public sealed class PromptGenerationService
         var found = Validate(normalized, facts);
         if (found.Count == 0)
         {
-            prompt = ImagePromptTemplate.Assemble(facts.FocusArea, normalized, variantSeed: facts.StatementText);
+            prompt = ImagePromptTemplate.Assemble(facts.FocusArea, normalized, variantSeed: facts.StatementText, brand: facts.Brand);
             return true;
         }
 
@@ -262,6 +262,15 @@ public sealed class PromptGenerationService
         sb.AppendLine($"Include benchmark comparison: {(facts.IncludeBenchmark ? "yes" : "no")}");
         sb.AppendLine($"Tone: {facts.Tone} / Audience: {facts.Audience} / Channel: {facts.Channel} / Goal: {facts.Goal}");
 
+        // Brand context (facts only — the JSON contract + number rules in the system prompt are unchanged).
+        if (facts.Brand is { } brand)
+        {
+            if (brand.ToneOfVoice is { Count: > 0 })
+                sb.AppendLine($"Brand tone of voice: {string.Join(", ", brand.ToneOfVoice)}");
+            if (!string.IsNullOrWhiteSpace(brand.BrandName))
+                sb.AppendLine($"Brand name: {brand.BrandName}");
+        }
+
         return sb.ToString();
     }
 
@@ -299,7 +308,8 @@ public sealed class PromptGenerationService
                 Tone: tone,
                 Audience: audience,
                 Channel: channel,
-                Goal: goal);
+                Goal: goal,
+                Brand: ctx.BrandProfile);
         }
 
         // Dimension-level suggestion: no single statement, so use the dimension score.
@@ -315,7 +325,8 @@ public sealed class PromptGenerationService
             Tone: tone,
             Audience: audience,
             Channel: channel,
-            Goal: goal);
+            Goal: goal,
+            Brand: ctx.BrandProfile);
     }
 
     /// <summary>The chosen option label for a question id, or a fallback.</summary>
@@ -346,5 +357,6 @@ public sealed class PromptGenerationService
         string Tone,
         string Audience,
         string Channel,
-        string Goal);
+        string Goal,
+        BrandProfile? Brand = null);
 }
