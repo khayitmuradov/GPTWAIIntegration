@@ -1,0 +1,13 @@
+<app-card>
+  <div class="bs-prompt">
+    <span class="bs-prompt__icon" aria-hidden="true">
+      <app-icon name="sparkles" [size]="18" />
+    </span>
+
+    <p class="bs-prompt__text" [class.bs-prompt__text--error]="failed()">{{ question() }}</p>
+
+    <app-button variant="primary" size="sm" [loading]="loading()" [disabled]="loading()" (click)="show.emit()">
+      {{ ctaLabel() }}
+    </app-button>
+  </div>
+</app-card>

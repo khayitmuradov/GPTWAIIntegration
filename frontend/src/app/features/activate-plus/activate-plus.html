@@ -55,29 +55,39 @@
         (selectSuggestion)="store.select($event)"
       />
 
-      <!-- Right: prompt-generation questionnaire once started, else the actions. -->
-      @if (store.promptStarted()) {
-        <app-prompt-flow-panel
-          [question]="store.promptCurrentQuestion()"
-          [stepIndex]="store.promptStepIndex()"
-          [stepCount]="store.promptStepCount()"
-          [selectedOptionId]="store.promptCurrentAnswer()"
-          [isFirst]="store.promptIsFirst()"
-          [isLast]="store.promptIsLast()"
-          [loading]="store.promptLoading()"
-          [generatedPrompt]="store.generatedPrompt()"
-          (selectOption)="store.answerCurrentQuestion($event)"
-          (back)="store.promptBack()"
-          (next)="store.promptNext()"
-          (finish)="store.finishPrompt()"
-          (createPost)="createPost()"
-        />
-      } @else {
-        <app-post-preview-panel
-          (create)="createContent()"
-          (createPrompt)="store.startPromptGeneration()"
-        />
-      }
+      <!-- Right: the strength insight stays put; the questionnaire stacks below it. -->
+      <div class="activate-plus__right">
+        @if (store.bestDimension(); as bestDimension) {
+          <app-strength-insight-panel
+            [companyName]="store.vm().company.name"
+            [bestDimension]="bestDimension"
+            [topStatement]="store.bestDimensionTopStatement()"
+            [respondentCount]="store.respondentCount()"
+            [status]="store.bestStrengthState().status"
+            [postCopy]="store.bestStrengthState().result?.postCopy ?? null"
+            (showBestStrength)="store.loadBestStrength()"
+            (generatePrompt)="store.startPromptGeneration()"
+          />
+        }
+
+        @if (store.promptStarted()) {
+          <app-prompt-flow-panel
+            [question]="store.promptCurrentQuestion()"
+            [stepIndex]="store.promptStepIndex()"
+            [stepCount]="store.promptStepCount()"
+            [selectedOptionId]="store.promptCurrentAnswer()"
+            [isFirst]="store.promptIsFirst()"
+            [isLast]="store.promptIsLast()"
+            [loading]="store.promptLoading()"
+            [generatedPrompt]="store.generatedPrompt()"
+            (selectOption)="store.answerCurrentQuestion($event)"
+            (back)="store.promptBack()"
+            (next)="store.promptNext()"
+            (finish)="store.finishPrompt()"
+            (createPost)="createPost()"
+          />
+        }
+      </div>
     </div>
   }
 </div>

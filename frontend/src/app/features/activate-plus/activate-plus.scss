@@ -64,3 +64,26 @@
     gap: $space-5;
   }
 }
+
+// Right column: the strength insight is permanent; the questionnaire stacks beneath it.
+// Sticks under the navbar and scrolls internally when the stack outgrows the viewport,
+// so the left column's own scrolling is unaffected.
+.activate-plus__right {
+  display: flex;
+  flex-direction: column;
+  gap: $space-6;
+  min-width: 0;
+
+  position: sticky;
+  top: $space-6;
+  max-height: calc(100vh - #{$navbar-height} - #{$space-6} * 2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  // Stacked single-column layout: let the page scroll normally instead.
+  @include down($bp-lg) {
+    position: static;
+    max-height: none;
+    overflow-y: visible;
+  }
+}

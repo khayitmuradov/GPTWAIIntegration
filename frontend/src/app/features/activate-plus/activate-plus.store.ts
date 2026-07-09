@@ -38,6 +38,8 @@ import {
 } from '../../core/models/prompt.models';
 import { ToastService } from '../../core/services/toast.service';
 import { BrandApiService } from '../../core/api/brand-api.service';
+import { BestStrengthApiService } from '../../core/api/best-strength-api.service';
+import { BestStrengthState } from '../../core/models/best-strength.models';
 import { BrandProfile, emptyBrandProfile } from '../../core/models/brand-profile.models';
 import {
   clearStoredBrandProfile,
@@ -54,6 +56,19 @@ import {
  * existing builder feeds the cards.
  */
 const PROTOTYPE_MODE = false;
+
+/**
+ * The 5 core GPTW dimensions, lower-cased for matching. The FocusAreas sheet also yields
+ * composite indices and extra categories (DEI, Engagement Index, Values Index, …), which are
+ * valid TrustInsights but are NOT dimensions. Mirrors TrustIndexPanel's CORE_DIMENSIONS.
+ */
+const CORE_DIMENSIONS: ReadonlySet<string> = new Set([
+  'credibility',
+  'respect',
+  'fairness',
+  'pride',
+  'camaraderie',
+]);
 
 /**
  * Root-provided store that owns ALL Activate+ state — selected files, parsed
@@ -74,6 +89,7 @@ export class ActivatePlusStore {
   private readonly importService = inject(ActivatePlusImportService);
   private readonly promptApi = inject(PromptApiService);
   private readonly brandApi = inject(BrandApiService);
+  private readonly bestStrengthApi = inject(BestStrengthApiService);
   private readonly toast = inject(ToastService);
 
   // ----- Persistent state -----
@@ -122,6 +138,10 @@ export class ActivatePlusStore {
   /** The selected brand PDF (slot display only). */
   readonly brandFile = signal<File | null>(null);
 
+  // ----- Best Strength (AI post preview for the strongest statement) -----
+  /** Idle until the user asks; then loading → done (with copy) or error. */
+  readonly bestStrengthState = signal<BestStrengthState>({ status: 'idle', result: null });
+
   /** The question currently shown, or null when there are none. */
   readonly promptCurrentQuestion = computed<PromptQuestion | null>(
     () => this.promptQuestions()[this.promptStepIndex()] ?? null,
@@ -159,6 +179,48 @@ export class ActivatePlusStore {
     if (!trust || !bench) return null;
     return buildStatementHighlights(buildStatementScores(trust, bench));
   });
+
+  /** The single strongest statement (highest client %), or null before import. */
+  readonly topStatement = computed(
+    () => this.statementHighlights()?.strongestStatements[0] ?? null,
+  );
+
+  /** True once the results are loaded and a strongest statement exists to celebrate. */
+  readonly bestStrengthAvailable = computed(() => this.imported() && !!this.topStatement());
+
+  /**
+   * The top-performing dimension: the highest-scoring of the 5 core GPTW dimensions.
+   *
+   * buildDimensionSummaries emits one TrustInsight per FocusArea COLUMN, which includes
+   * composite indices and extra categories (DEI, Engagement Index, …) — not just the five
+   * dimensions. Filter to the core five first, exactly as TrustIndexPanel does for its
+   * cards, so the right panel and the left column agree. Ties keep the earliest
+   * (deterministic). Null before import.
+   */
+  readonly bestDimension = computed<TrustInsight | null>(() => {
+    const insights = this.displayInsights();
+    if (!insights || insights.length === 0) return null;
+
+    const core = insights.filter((insight) =>
+      CORE_DIMENSIONS.has(insight.title.trim().toLowerCase()),
+    );
+    // Same fallback rule as TrustIndexPanel: use the core five only when they're really there.
+    const candidates = core.length >= 2 ? core : insights;
+
+    return candidates.reduce(
+      (best, insight) => (insight.companyScore > best.companyScore ? insight : best),
+      candidates[0],
+    );
+  });
+
+  /**
+   * The highest client-scoring statement *within* the best dimension. Reuses the
+   * `topStatement` the dimension summary already resolved (Focus Area statement texts
+   * → survey numbers → scores), so nothing is recomputed here.
+   */
+  readonly bestDimensionTopStatement = computed(
+    () => this.bestDimension()?.topStatement ?? null,
+  );
 
   /** User-facing benchmark name for the preview card ('' → hidden in placeholder mode). */
   readonly benchmarkLabel = computed(() => {
@@ -370,6 +432,41 @@ export class ActivatePlusStore {
     this.clearBrandStorage();
   }
 
+  // ----- Best Strength commands -----
+
+  /**
+   * Ask the backend for a short celebratory post about the strongest statement
+   * (highest client % from the calculated highlights). Nothing is recomputed here —
+   * the statement is read straight from `topStatement`. Errors are surfaced by the
+   * global interceptor; the panel shows a retry via the error state.
+   */
+  loadBestStrength(): void {
+    if (this.bestStrengthState().status === 'loading') return;
+
+    const statement = this.topStatement();
+    if (!statement) return;
+
+    this.bestStrengthState.set({ status: 'loading', result: null });
+
+    this.bestStrengthApi
+      .generate({
+        statementText: statement.text,
+        clientPct: statement.clientPct,
+        benchmarkPct: statement.benchmarkPct,
+        delta: statement.delta,
+        companyName: this.vm().company.name,
+      })
+      .subscribe({
+        next: (result) => this.bestStrengthState.set({ status: 'done', result }),
+        error: () => this.bestStrengthState.set({ status: 'error', result: null }),
+      });
+  }
+
+  /** Return the Best Strength card to its initial prompt (also used on re-import/reset). */
+  resetBestStrength(): void {
+    this.bestStrengthState.set({ status: 'idle', result: null });
+  }
+
   private loadBrandProfile(): BrandProfile | null {
     return typeof localStorage === 'undefined' ? null : readBrandProfile(localStorage);
   }
@@ -441,6 +538,7 @@ export class ActivatePlusStore {
     this.trustIndexWorkbook.set(null);
     this.benchmarkWorkbook.set(null);
     this.displayInsights.set(null); // revert the cards to placeholder data
+    this.resetBestStrength(); // the previous strongest statement no longer applies
   }
 
   /**
@@ -497,6 +595,7 @@ export class ActivatePlusStore {
 
   /** Clear the whole session back to the empty state (explicit reset). */
   reset(): void {
+    this.resetBestStrength();
     this.trustIndexFile.set(null);
     this.benchmarkFile.set(null);
     this.parsing.set(false);

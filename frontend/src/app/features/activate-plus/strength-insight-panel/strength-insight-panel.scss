@@ -1,0 +1,189 @@
+@use 'variables' as *;
+
+:host {
+  display: block;
+}
+
+// Sections own their padding so the header can run full-bleed; clip it to the radius.
+// (--card-pad inherits, so the nested invitation card resets it below.)
+app-card {
+  --card-pad: 0;
+  overflow: hidden;
+}
+
+// ---------------- Section 1a — dark header ----------------
+.si-header {
+  display: flex;
+  flex-direction: column;
+  gap: $space-3;
+  padding: $space-6;
+  // Brand Black (#11131C) at slight transparency — intentionally theme-stable so the
+  // header stays dark with white text in both light and dark themes.
+  background: rgba(17, 19, 28, 0.94);
+  color: var(--text-inverse);
+}
+
+.si-header__brand {
+  display: flex;
+  align-items: center;
+  gap: $space-3;
+}
+
+.si-header__avatar {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 800;
+  font-size: 1rem;
+}
+
+.si-header__company {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.si-header__name {
+  font-weight: 700;
+  font-size: 0.98rem;
+  color: var(--text-inverse);
+}
+
+.si-header__cert {
+  margin-top: 2px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.si-header__score {
+  margin: $space-2 0 0;
+  font-size: 3.5rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--text-inverse);
+}
+
+.si-header__subtitle {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+// ---------------- Section 1b — data list ----------------
+.si-data {
+  margin: 0;
+  padding: $space-2 $space-6;
+  background: var(--bg-surface);
+}
+
+.si-data__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: $space-4;
+  padding: $space-3 0;
+  border-bottom: 1px solid var(--border);
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  &--note {
+    justify-content: flex-start;
+  }
+}
+
+.si-data__label {
+  flex-shrink: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.si-data__value {
+  margin: 0;
+  min-width: 0;
+  text-align: right;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.si-data__quote {
+  display: block;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.si-data__sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.si-data__note {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+// ---------------- Section 2 — invitation ----------------
+.si-invite {
+  display: block;
+  padding: 0 $space-6 $space-5;
+  // Restore padding for the nested BestStrengthPrompt card (it inherits --card-pad).
+  --card-pad: #{$space-4};
+}
+
+// ---------------- Section 3 — AI commendation ----------------
+.si-loading {
+  display: flex;
+  align-items: center;
+  gap: $space-3;
+  padding: $space-5 $space-6;
+  font-size: 0.86rem;
+  color: var(--text-secondary);
+  border-top: 1px solid var(--border);
+}
+
+.si-copy {
+  padding: $space-5 $space-6;
+  border-top: 1px solid var(--border);
+}
+
+.si-copy__label {
+  margin: 0 0 $space-2;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.si-copy__text {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: var(--text-primary);
+  white-space: pre-line;
+}
+
+// ---------------- Section 4 — actions ----------------
+.si-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 $space-6 $space-6;
+}
