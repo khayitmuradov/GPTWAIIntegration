@@ -1,0 +1,82 @@
+<app-card>
+  <!-- SECTION 1a — dark header -->
+  <header class="si-header">
+    <div class="si-header__brand">
+      <span class="si-header__avatar" aria-hidden="true">{{ initial() }}</span>
+      <span class="si-header__company">
+        <span class="si-header__name">{{ companyName() }}</span>
+        <span class="si-header__cert">{{ certification() }}</span>
+      </span>
+    </div>
+
+    <p class="si-header__score">{{ score() }}</p>
+    <p class="si-header__subtitle">{{ bestDimension().title }} · Top performing dimension</p>
+  </header>
+
+  <!-- SECTION 1b — plain data section -->
+  <dl class="si-data">
+    <div class="si-data__row">
+      <dt class="si-data__label">Focus area</dt>
+      <dd class="si-data__value">{{ bestDimension().title }}</dd>
+    </div>
+
+    <div class="si-data__row">
+      <dt class="si-data__label">Dimension score</dt>
+      <dd class="si-data__value">{{ bestDimension().companyScore }}% favourable</dd>
+    </div>
+
+    <div class="si-data__row">
+      <dt class="si-data__label">Benchmark comparison</dt>
+      <dd class="si-data__value">{{ bestDimension().comparisonText }}</dd>
+    </div>
+
+    @if (topStatement(); as statement) {
+      <div class="si-data__row">
+        <dt class="si-data__label">Top achievement</dt>
+        <dd class="si-data__value">
+          <span class="si-data__quote">“{{ statement.text }}”</span>
+          <span class="si-data__sub">{{ statement.clientPct }}% favourable</span>
+        </dd>
+      </div>
+    }
+
+    @if (respondentCount(); as count) {
+      <div class="si-data__row si-data__row--note">
+        <dd class="si-data__note">Based on {{ count }} employee responses.</dd>
+      </div>
+    }
+  </dl>
+
+  <!-- SECTION 2 — invitation (unchanged logic) -->
+  @if (showInvitation()) {
+    <app-best-strength-prompt
+      class="si-invite"
+      [status]="status()"
+      (show)="showBestStrength.emit()"
+    />
+  }
+
+  <!-- SECTION 3 — AI commendation -->
+  @if (isLoading()) {
+    <div class="si-loading" role="status" aria-live="polite">
+      <app-spinner [size]="18" />
+      <span>Writing your commendation…</span>
+    </div>
+  }
+
+  @if (isDone()) {
+    @if (postCopy(); as copy) {
+      <section class="si-copy">
+        <h4 class="si-copy__label">AI commendation</h4>
+        <p class="si-copy__text">{{ copy }}</p>
+      </section>
+    }
+
+    <!-- SECTION 4 — hand off to the existing questionnaire -->
+    <div class="si-actions">
+      <app-button variant="primary" size="sm" (click)="generatePrompt.emit()">
+        Generate Prompt based on this
+      </app-button>
+    </div>
+  }
+</app-card>

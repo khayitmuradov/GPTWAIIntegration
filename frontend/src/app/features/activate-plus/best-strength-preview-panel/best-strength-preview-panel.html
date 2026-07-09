@@ -1,0 +1,26 @@
+<app-card>
+  <div class="bs-preview">
+    <header class="bs-preview__head">
+      <span class="bs-preview__avatar" aria-hidden="true">{{ initial() }}</span>
+      <span class="bs-preview__company">
+        <span class="bs-preview__name">{{ companyName() }}</span>
+        @if (certification()) {
+          <span class="bs-preview__cert">{{ certification() }}</span>
+        }
+      </span>
+      <span class="bs-preview__tag">Your best strength</span>
+    </header>
+
+    <p class="bs-preview__score">{{ score() }}</p>
+    <p class="bs-preview__statement">“{{ result().statementText }}”</p>
+
+    <p class="bs-preview__copy">{{ result().postCopy }}</p>
+
+    <footer class="bs-preview__foot">
+      @if (benchmarkLabel()) {
+        <span class="bs-preview__benchmark">Benchmarked vs {{ benchmarkLabel() }}</span>
+      }
+      <app-button variant="ghost" size="sm" (click)="dismiss.emit()">Hide</app-button>
+    </footer>
+  </div>
+</app-card>

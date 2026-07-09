@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { TrustIndexPanel } from './trust-index-panel/trust-index-panel';
-import { PostPreviewPanel } from './post-preview-panel/post-preview-panel';
 import { PromptFlowPanel } from './prompt-flow-panel/prompt-flow-panel';
 import { ImportDataPanel } from './import-data-panel/import-data-panel';
 import { BrandProfilePanel } from './brand-profile-panel/brand-profile-panel';
+import { StrengthInsightPanel } from './strength-insight-panel/strength-insight-panel';
 import { ActivatePlusStore } from './activate-plus.store';
 import { WorkspaceStore } from '../../core/services/workspace-store';
 
@@ -19,7 +19,13 @@ import { WorkspaceStore } from '../../core/services/workspace-store';
 @Component({
   selector: 'app-activate-plus',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TrustIndexPanel, PostPreviewPanel, PromptFlowPanel, ImportDataPanel, BrandProfilePanel],
+  imports: [
+    TrustIndexPanel,
+    PromptFlowPanel,
+    ImportDataPanel,
+    BrandProfilePanel,
+    StrengthInsightPanel,
+  ],
   templateUrl: './activate-plus.html',
   styleUrl: './activate-plus.scss',
 })
@@ -28,14 +34,6 @@ export class ActivatePlus {
   private readonly router = inject(Router);
   /** Source of truth for all Activate+ state; an app singleton, so it persists across routes. */
   protected readonly store = inject(ActivatePlusStore);
-
-  /**
-   * "Create Content" — hand the selected suggestion to Create Post using the
-   * deterministic Activate+ brief. Behaviour unchanged.
-   */
-  protected createContent(): void {
-    this.seedCreatePost(this.store.buildBrief());
-  }
 
   /**
    * "Create Post" — hand the AI-generated prompt (from the questionnaire) to

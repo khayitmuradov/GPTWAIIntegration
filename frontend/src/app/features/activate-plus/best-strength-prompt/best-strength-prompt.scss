@@ -1,0 +1,34 @@
+@use 'variables' as *;
+
+:host {
+  display: block;
+}
+
+.bs-prompt {
+  display: flex;
+  align-items: center;
+  gap: $space-3;
+}
+
+.bs-prompt__icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.bs-prompt__text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text-primary);
+
+  &--error {
+    color: var(--text-secondary);
+  }
+}

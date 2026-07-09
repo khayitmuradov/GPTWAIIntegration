@@ -23,6 +23,11 @@ public sealed class OpenAiTextService
         Return only the generated text.
         """;
 
+    // System prompt for the Activate+ "Best Strength" insight.
+    private const string BestStrengthSystemPrompt =
+        "You are a workplace culture strategist and employer brand consultant. You write sharp, " +
+        "data-led insights for HR leaders — not corporate fluff. Be specific, honest, and actionable.";
+
     // System prompt for Activate+ prompt generation. The model no longer writes the whole
     // image prompt — C# owns the fixed skeleton (see ImagePromptTemplate) and the model only
     // fills three short copy slots, returned as JSON.
@@ -107,6 +112,13 @@ public sealed class OpenAiTextService
 
         return ChatAsync(MarketingSystemPrompt, userContent, temperature: 0.8, ct);
     }
+
+    /// <summary>
+    /// Generate the short celebratory "Best Strength" post copy from the supplied user prompt.
+    /// Reuses the same OpenAI client, key and model; returns the finished copy text.
+    /// </summary>
+    public Task<string> GenerateBestStrengthPostAsync(string userPrompt, CancellationToken ct) =>
+        ChatAsync(BestStrengthSystemPrompt, userPrompt, temperature: 0.7, ct);
 
     /// <summary>
     /// Generate the three copy slots (headline / insightSentence / supportingMessage) as a

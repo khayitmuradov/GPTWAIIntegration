@@ -33,6 +33,9 @@ builder.Services.AddScoped<PromptGenerationService>();
 // Activate+ brand-guidelines extraction — reads an uploaded PDF via OpenAiTextService.
 builder.Services.AddScoped<BrandExtractionService>();
 
+// Activate+ "Best Strength" post preview — writes celebratory copy via OpenAiTextService.
+builder.Services.AddScoped<BestStrengthService>();
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowFrontend", policy =>
@@ -304,6 +307,31 @@ app.MapPost("/api/prompt/generate", async (
         logger.LogError(ex, "Prompt generation failed.");
         return Results.Problem(
             detail: "Failed to generate the prompt.",
+            statusCode: StatusCodes.Status500InternalServerError);
+    }
+});
+
+// Best Strength — writes a short celebratory post about the company's strongest statement.
+// No persistence. On failure: log + 500, no partial copy.
+app.MapPost("/api/activate/best-strength", async (
+    BestStrengthRequest request,
+    BestStrengthService bestStrengthService,
+    ILogger<BestStrengthService> logger,
+    CancellationToken ct) =>
+{
+    if (request is null || string.IsNullOrWhiteSpace(request.StatementText))
+        return Results.BadRequest("A statement is required.");
+
+    try
+    {
+        var result = await bestStrengthService.GenerateAsync(request, ct);
+        return Results.Ok(result);
+    }
+    catch (Exception ex)
+    {
+        logger.LogError(ex, "Best Strength generation failed.");
+        return Results.Problem(
+            detail: "Failed to generate the post preview.",
             statusCode: StatusCodes.Status500InternalServerError);
     }
 });
