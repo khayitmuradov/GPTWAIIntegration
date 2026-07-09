@@ -48,6 +48,7 @@ export function buildStatementSuggestedPosts(
   highlights: StatementHighlights,
   company: CompanyProfile | null = null,
   benchmarkName = '',
+  dimensionByStatement: Map<number, string> | null = null,
 ): SuggestedPost[] {
   return highlights.strongestStatements.slice(0, MAX_POSTS).map((statement) => {
     const { title, category } = titleFor(statement.text);
@@ -57,6 +58,9 @@ export function buildStatementSuggestedPosts(
       title,
       category,
       insightId: id, // statement-driven posts have no dimension insight
+      // The Focus Area (dimension) this statement rolls up into, so prompt
+      // generation reads that dimension's real score/comparison — not a fallback.
+      dimensionId: dimensionByStatement?.get(statement.stmtNum) ?? null,
       preview: buildStatementPreview(statement, company, benchmarkName),
       statement,
     };

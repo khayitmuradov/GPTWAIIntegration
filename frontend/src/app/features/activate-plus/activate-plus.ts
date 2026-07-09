@@ -2,7 +2,9 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { TrustIndexPanel } from './trust-index-panel/trust-index-panel';
 import { PostPreviewPanel } from './post-preview-panel/post-preview-panel';
+import { PromptFlowPanel } from './prompt-flow-panel/prompt-flow-panel';
 import { ImportDataPanel } from './import-data-panel/import-data-panel';
+import { BrandProfilePanel } from './brand-profile-panel/brand-profile-panel';
 import { ActivatePlusStore } from './activate-plus.store';
 import { WorkspaceStore } from '../../core/services/workspace-store';
 
@@ -17,7 +19,7 @@ import { WorkspaceStore } from '../../core/services/workspace-store';
 @Component({
   selector: 'app-activate-plus',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TrustIndexPanel, PostPreviewPanel, ImportDataPanel],
+  imports: [TrustIndexPanel, PostPreviewPanel, PromptFlowPanel, ImportDataPanel, BrandProfilePanel],
   templateUrl: './activate-plus.html',
   styleUrl: './activate-plus.scss',
 })
@@ -28,14 +30,32 @@ export class ActivatePlus {
   protected readonly store = inject(ActivatePlusStore);
 
   /**
-   * "Create Content" — hand the selected suggestion to Create Post. Seeds the
-   * shared WorkspaceStore (prompt pre-filled, type defaulted to text) then
-   * navigates programmatically so the seeded state survives (the sidebar's
-   * reset() only fires on a direct sidebar click, which this bypasses).
-   * Activate+ orchestrates; Create Post still owns all generation.
+   * "Create Content" — hand the selected suggestion to Create Post using the
+   * deterministic Activate+ brief. Behaviour unchanged.
    */
   protected createContent(): void {
-    const prompt = this.store.buildBrief();
+    this.seedCreatePost(this.store.buildBrief());
+  }
+
+  /**
+   * "Create Post" — hand the AI-generated prompt (from the questionnaire) to
+   * Create Post instead of the deterministic brief. No-op until a prompt exists.
+   */
+  protected createPost(): void {
+    const prompt = this.store.generatedPrompt();
+    if (prompt) {
+      this.seedCreatePost(prompt);
+    }
+  }
+
+  /**
+   * Seed Create Post with a prompt and navigate there. Shared by both flows so
+   * the WorkspaceStore + navigation pattern lives in one place (no duplication).
+   * Navigating programmatically keeps the seeded state (the sidebar's reset()
+   * only fires on a direct sidebar click, which this bypasses). Activate+
+   * orchestrates; Create Post still owns all generation.
+   */
+  private seedCreatePost(prompt: string): void {
     this.workspace.loadFromActivatePlus({ prompt, contentType: 'text' });
     this.router.navigate(['/create-post']);
   }

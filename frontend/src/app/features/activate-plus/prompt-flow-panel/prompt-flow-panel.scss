@@ -1,0 +1,178 @@
+@use 'variables' as *;
+@use 'mixins' as *;
+
+:host {
+  display: block;
+}
+
+.prompt-flow {
+  display: flex;
+  flex-direction: column;
+  gap: $space-4;
+}
+
+.prompt-flow__heading {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.prompt-flow__progress {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.prompt-flow__question {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.prompt-flow__options {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: $space-2;
+}
+
+.prompt-flow__option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $space-3;
+  padding: $space-3 $space-4;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color $dur-fast $ease, background $dur-fast $ease, color $dur-fast $ease;
+
+  &:hover {
+    border-color: var(--border-strong);
+  }
+
+  &.selected {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
+  }
+}
+
+.prompt-flow__nav {
+  display: flex;
+  justify-content: space-between;
+  gap: $space-3;
+  margin-top: $space-2;
+
+  // Single trailing action (e.g. "Create Post" under the generated prompt) —
+  // extra top margin keeps it clearly separated from the hero card above.
+  &--end {
+    justify-content: flex-end;
+    margin-top: $space-4;
+  }
+}
+
+.prompt-flow__loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: $space-3;
+  padding: $space-6 $space-4;
+  color: var(--text-secondary);
+}
+
+.prompt-flow__loading-note {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+// Generated-prompt hero card — a featured, premium presentation for the result.
+// Intentionally departs from the app's square-corner system for this one surface.
+.prompt-flow__result {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: $space-5;
+  max-width: 640px; // comfortable reading measure
+  padding: $space-7 $space-8; // generous 40 × 48px whitespace
+  overflow: hidden; // clip the accent bar to the rounded corners
+  border-radius: 20px;
+  background: var(--grad-surface); // subtle white → light-gray gradient (theme-aware)
+  box-shadow: var(--shadow-lg); // soft shadow for depth
+  animation: prompt-result-in $dur-slow $ease-out both;
+
+  // Thin accent bar in the app's primary colour (featured-quote style).
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 4px;
+    background: var(--accent);
+  }
+
+  @include down($bp-md) {
+    gap: $space-4;
+    padding: $space-5 $space-6; // tighter, still spacious on small screens
+    border-radius: 16px;
+  }
+}
+
+// "Generated prompt" now reads as a premium status pill rather than plain text.
+.prompt-flow__result-label {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: $space-2;
+  margin: 0;
+  padding: $space-1 $space-3;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.prompt-flow__result-text {
+  margin: 0;
+  font-size: 1.25rem; // ~20px — slightly larger for a hero feel
+  line-height: 1.7; // comfortable readability
+  color: var(--text-primary);
+  white-space: pre-wrap;
+
+  @include down($bp-md) {
+    font-size: 1.125rem; // ~18px on small screens
+  }
+}
+
+// Subtle fade + slide-in when the generated prompt appears.
+@keyframes prompt-result-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .prompt-flow__result {
+    animation: none;
+  }
+}

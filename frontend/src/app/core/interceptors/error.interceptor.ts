@@ -35,6 +35,10 @@ function messageFor(error: HttpErrorResponse): string {
   if (typeof error.error === 'string' && error.error.trim()) {
     return error.error;
   }
+  // ASP.NET Core ProblemDetails carries a human-readable `detail`.
+  if (error.error?.detail) {
+    return error.error.detail;
+  }
   if (error.error?.message) {
     return error.error.message;
   }

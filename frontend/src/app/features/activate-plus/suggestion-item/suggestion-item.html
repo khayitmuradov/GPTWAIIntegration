@@ -1,5 +1,9 @@
-<div class="suggestion" [class.suggestion--selected]="selected()">
-  <span class="suggestion__indicator" [style.background]="color() || 'var(--accent)'"></span>
+<div
+  class="suggestion"
+  [class.suggestion--selected]="selected()"
+  [style.--suggestion-accent]="color() || null"
+>
+  <span class="suggestion__indicator"></span>
   <span class="suggestion__title">{{ title() }}</span>
   @if (selected()) {
     <app-icon class="suggestion__check" name="check" [size]="16" />

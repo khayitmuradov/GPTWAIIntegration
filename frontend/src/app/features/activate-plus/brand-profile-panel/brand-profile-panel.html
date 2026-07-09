@@ -1,0 +1,137 @@
+<div class="brand-panel">
+  <header class="brand-panel__head">
+    <h3 class="brand-panel__title">
+      <app-icon name="sparkles" [size]="16" /> Brand profile
+    </h3>
+    <p class="brand-panel__hint">Review and edit before applying. Primary colour is required.</p>
+  </header>
+
+  <!-- Brand name -->
+  <label class="brand-field">
+    <span class="brand-field__label">Brand name</span>
+    <input
+      class="brand-input"
+      type="text"
+      placeholder="e.g. Acme Corp"
+      [value]="brandName()"
+      (input)="brandName.set($any($event.target).value)"
+    />
+  </label>
+
+  <!-- Colours -->
+  <div class="brand-field">
+    <span class="brand-field__label">Colours</span>
+    <div class="brand-colors">
+      <div class="brand-color">
+        <span class="brand-swatch" [style.background]="primaryValid() ? primary() : 'transparent'"></span>
+        <input
+          class="brand-input brand-input--hex"
+          [class.brand-input--invalid]="!primaryValid()"
+          type="text"
+          placeholder="#RRGGBB (primary)"
+          [value]="primary()"
+          (input)="primary.set($any($event.target).value)"
+        />
+      </div>
+      <div class="brand-color">
+        <span class="brand-swatch" [style.background]="isHex(secondary()) ? secondary() : 'transparent'"></span>
+        <input
+          class="brand-input brand-input--hex"
+          [class.brand-input--invalid]="!secondaryValid()"
+          type="text"
+          placeholder="#RRGGBB (secondary, optional)"
+          [value]="secondary()"
+          (input)="secondary.set($any($event.target).value)"
+        />
+      </div>
+    </div>
+
+    <div class="brand-swatches">
+      @for (accent of accents(); track $index) {
+        <span class="brand-swatch brand-swatch--sm" [style.background]="isHex(accent) ? accent : 'transparent'" [title]="accent"></span>
+      }
+    </div>
+    <input
+      class="brand-input"
+      type="text"
+      placeholder="Accent colours, comma-separated (#RRGGBB, #RRGGBB)"
+      [value]="accentsText()"
+      (input)="accentsText.set($any($event.target).value)"
+    />
+    @if (!primaryValid()) {
+      <span class="brand-error">Enter a valid primary colour like #0055AA.</span>
+    }
+  </div>
+
+  <!-- Typography -->
+  <label class="brand-field">
+    <span class="brand-field__label">Primary font</span>
+    <input
+      class="brand-input"
+      type="text"
+      placeholder="e.g. Inter"
+      [value]="primaryFont()"
+      (input)="primaryFont.set($any($event.target).value)"
+    />
+  </label>
+  <label class="brand-field">
+    <span class="brand-field__label">Typography style</span>
+    <input
+      class="brand-input"
+      type="text"
+      placeholder="e.g. clean geometric sans-serif, generous spacing"
+      [value]="styleDescription()"
+      (input)="styleDescription.set($any($event.target).value)"
+    />
+  </label>
+
+  <!-- Tone of voice -->
+  <div class="brand-field">
+    <span class="brand-field__label">Tone of voice</span>
+    @if (toneChips().length) {
+      <div class="brand-chips">
+        @for (tone of toneChips(); track $index) {
+          <span class="brand-chip">{{ tone }}</span>
+        }
+      </div>
+    }
+    <input
+      class="brand-input"
+      type="text"
+      placeholder="Adjectives, comma-separated (warm, confident, human)"
+      [value]="toneText()"
+      (input)="toneText.set($any($event.target).value)"
+    />
+  </div>
+
+  <!-- Imagery style -->
+  <label class="brand-field">
+    <span class="brand-field__label">Imagery style</span>
+    <textarea
+      class="brand-input brand-textarea"
+      rows="2"
+      placeholder="Photography / illustration rules (lighting, candid vs posed, composition)"
+      [value]="imageryStyle()"
+      (input)="imageryStyle.set($any($event.target).value)"
+    ></textarea>
+  </label>
+
+  <!-- Avoid -->
+  <label class="brand-field">
+    <span class="brand-field__label">Avoid (one per line)</span>
+    <textarea
+      class="brand-input brand-textarea"
+      rows="2"
+      placeholder="Don't rules, one per line"
+      [value]="avoidText()"
+      (input)="avoidText.set($any($event.target).value)"
+    ></textarea>
+  </label>
+
+  <div class="brand-panel__actions">
+    <app-button variant="ghost" size="sm" (click)="skip.emit()">Skip</app-button>
+    <app-button variant="primary" size="sm" [disabled]="!primaryValid()" (click)="onConfirm()">
+      <app-icon name="check" [size]="16" /> Use this brand profile
+    </app-button>
+  </div>
+</div>

@@ -26,6 +26,13 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 // Supabase Storage replaces local wwwroot file storage for generated media + uploads.
 builder.Services.AddScoped<SupabaseStorageService>();
 
+// Activate+ prompt generation — assembles a brief and delegates to the shared
+// OpenAiTextService. Scoped because it depends on the typed OpenAI HttpClient.
+builder.Services.AddScoped<PromptGenerationService>();
+
+// Activate+ brand-guidelines extraction — reads an uploaded PDF via OpenAiTextService.
+builder.Services.AddScoped<BrandExtractionService>();
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowFrontend", policy =>
@@ -83,7 +90,8 @@ builder.Services.AddHttpClient<OpenAiTextService>(client =>
     if (string.IsNullOrWhiteSpace(apiKey))
     {
         throw new InvalidOperationException(
-            "OpenAI:ApiKey is not configured.");
+            "OpenAI:ApiKeyText is not configured. Set it via the OPENAI__APIKEYTEXT " +
+            "environment variable or user-secrets (see backend/README.md).");
     }
 
     client.DefaultRequestHeaders.Authorization =
@@ -271,6 +279,75 @@ app.MapPost("/api/text/generate", async (
     return Results.Ok(new GenerateTextResponse(
         GeneratedText: generatedText,
         ImageUrl: imageUrl));
+}).DisableAntiforgery();
+
+// Prompt generation — builds survey facts from Activate+ results + questionnaire answers,
+// asks OpenAI for three copy slots (JSON), and assembles the fixed image-prompt template.
+// No persistence. Copy problems fall back to deterministic C# copy; only genuine
+// transport/auth failures log + 500.
+app.MapPost("/api/prompt/generate", async (
+    PromptGenerationRequest request,
+    PromptGenerationService promptService,
+    ILogger<PromptGenerationService> logger,
+    CancellationToken ct) =>
+{
+    if (request?.Context is null)
+        return Results.BadRequest("Activate+ context is required.");
+
+    try
+    {
+        var result = await promptService.GenerateAsync(request, ct);
+        return Results.Ok(result);
+    }
+    catch (Exception ex)
+    {
+        logger.LogError(ex, "Prompt generation failed.");
+        return Results.Problem(
+            detail: "Failed to generate the prompt.",
+            statusCode: StatusCodes.Status500InternalServerError);
+    }
+});
+
+// Brand-guidelines extraction — accepts a PDF upload (20 MB max, PDF only), sends it to
+// OpenAI, and returns the validated BrandProfile. Unreadable/unusable output → 422 with a
+// manual-entry hint; transport/auth failures → 500. No persistence (the client stores it).
+app.MapPost("/api/brand/extract", async (
+    IFormFile? file,
+    BrandExtractionService brandService,
+    ILogger<BrandExtractionService> logger,
+    CancellationToken ct) =>
+{
+    const long maxBytes = 20L * 1024 * 1024;
+
+    if (file is null || file.Length == 0)
+        return Results.BadRequest("Upload a brand guidelines PDF.");
+    if (file.Length > maxBytes)
+        return Results.BadRequest("The PDF is too large — 20 MB maximum.");
+
+    var isPdf = string.Equals(file.ContentType, "application/pdf", StringComparison.OrdinalIgnoreCase)
+        || file.FileName.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase);
+    if (!isPdf)
+        return Results.BadRequest("Only PDF files are supported.");
+
+    try
+    {
+        using var ms = new MemoryStream();
+        await file.CopyToAsync(ms, ct);
+
+        var result = await brandService.ExtractAsync(ms.ToArray(), file.FileName, ct);
+        return result.Status == BrandExtractionStatus.Success
+            ? Results.Ok(result.Profile)
+            : Results.Problem(
+                detail: "Couldn't read brand guidelines from this PDF — you can enter them manually.",
+                statusCode: StatusCodes.Status422UnprocessableEntity);
+    }
+    catch (Exception ex)
+    {
+        logger.LogError(ex, "Brand extraction failed.");
+        return Results.Problem(
+            detail: "Failed to extract the brand profile.",
+            statusCode: StatusCodes.Status500InternalServerError);
+    }
 }).DisableAntiforgery();
 
 // ---------------- Video (dual-provider: OpenAI Sora + NanoBanana Veo) ----------------

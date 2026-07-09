@@ -15,6 +15,26 @@
   box-shadow: var(--shadow-sm);
 }
 
+.import-panel__brand-hint {
+  display: flex;
+  align-items: center;
+  gap: $space-3;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-top: -$space-3;
+}
+
+.import-panel__link {
+  padding: 0;
+  font: inherit;
+  font-size: 0.8rem;
+  color: var(--accent);
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
 // Compact "Imported data" card shown above the results after import.
 .import-panel--compact {
   gap: $space-3;

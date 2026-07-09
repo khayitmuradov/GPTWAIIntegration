@@ -9,17 +9,33 @@ Web API for the GPTW Plus Activate module with AI image generation capabilities.
 
 ## Setup
 
-### 1. Configure OpenAI API Key
+### 1. Configure the OpenAI API key
 
-Create or update `appsettings.Development.json`:
+The OpenAI text key is read from `OpenAI:ApiKeyText`. All `appsettings*.json` files are
+gitignored (see `backend/.gitignore`), so secrets are **never committed** — supply the key
+one of three ways. The app fails fast at startup with a clear message if it's missing.
 
-```json
-{
-  "OpenAI": {
-    "ApiKey": "your-openai-api-key-here"
-  }
-}
+**Local development — gitignored `appsettings.json`** (current default): keep the key in the
+local, untracked `backend/appsettings.json`.
+
+**Local development — user-secrets** (the project declares a `UserSecretsId`):
+
+```bash
+cd backend
+dotnet user-secrets set "OpenAI:ApiKeyText" "sk-proj-..."
 ```
+
+**Production / CI — environment variable** (double-underscore binds to `OpenAI:ApiKeyText`):
+
+```
+OPENAI__APIKEYTEXT=sk-proj-...
+```
+
+On Render, add `OPENAI__APIKEYTEXT` as a service environment variable.
+
+> ⚠️ **Security:** the local `appsettings.json` holds live secrets (OpenAI text/image/video,
+> NanoBanana, Supabase anon key, database password). It is gitignored and not in git history,
+> but if that file is ever shared or leaked outside the repo, rotate the affected keys.
 
 ### 2. Install Dependencies
 

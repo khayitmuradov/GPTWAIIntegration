@@ -10,7 +10,10 @@ import { buildCompanyProfile } from './activate-plus.company';
 import { buildStatementSuggestedPosts } from './suggestions/statement-suggested-post-builder';
 import { ActivatePlusImportService } from './import/activate-plus-import.service';
 import { buildStatementScores } from './calculation/statement-score-builder';
-import { buildDimensionSummaries } from './calculation/dimension-summary-builder';
+import {
+  buildDimensionSummaries,
+  buildStatementDimensionMap,
+} from './calculation/dimension-summary-builder';
 import {
   buildStatementHighlights,
   StatementHighlights,
@@ -24,7 +27,23 @@ import {
   ParsedTrustIndexWorkbook,
 } from './import/workbook.models';
 import { WorkbookSelection } from './import-data-panel/import-data-panel';
+import { PromptAnswers, PromptQuestion } from './prompt-generation.models';
+import { PROMPT_QUESTIONS } from './prompt-generation.data';
+import { buildPromptContext } from './prompt-context';
+import { PromptApiService } from '../../core/api/prompt-api.service';
+import {
+  ActivatePlusPromptContext,
+  GeneratePromptRequest,
+  PromptQuestionAnswer,
+} from '../../core/models/prompt.models';
 import { ToastService } from '../../core/services/toast.service';
+import { BrandApiService } from '../../core/api/brand-api.service';
+import { BrandProfile, emptyBrandProfile } from '../../core/models/brand-profile.models';
+import {
+  clearStoredBrandProfile,
+  readBrandProfile,
+  writeBrandProfile,
+} from './brand-profile-storage';
 
 /**
  * Dimension-card source. When false (Phase 11.1), the cards show the client's
@@ -53,6 +72,8 @@ const PROTOTYPE_MODE = false;
 @Injectable({ providedIn: 'root' })
 export class ActivatePlusStore {
   private readonly importService = inject(ActivatePlusImportService);
+  private readonly promptApi = inject(PromptApiService);
+  private readonly brandApi = inject(BrandApiService);
   private readonly toast = inject(ToastService);
 
   // ----- Persistent state -----
@@ -72,6 +93,52 @@ export class ActivatePlusStore {
   readonly displayInsights = signal<TrustInsight[] | null>(null);
   /** Currently selected suggestion (defaults to the first). */
   private readonly selectedId = signal(ACTIVATE_PLUS_SUGGESTIONS[0].id);
+
+  // ----- Prompt generation (static questions + server-side prompt assembly) -----
+  /** True once the user has started the prompt-generation flow. */
+  readonly promptStarted = signal(false);
+  /** True while the prompt is being generated server-side (finishPrompt). */
+  readonly promptLoading = signal(false);
+  /** The generation-ready prompt, or null until produced. */
+  readonly generatedPrompt = signal<string | null>(null);
+  /** Clarifying questions to ask (empty until a future phase populates them). */
+  readonly promptQuestions = signal<PromptQuestion[]>([]);
+  /** The user's answers, keyed by question id → chosen option id. */
+  readonly promptAnswers = signal<PromptAnswers>({});
+  /** Index of the question currently shown (0-based). */
+  readonly promptStepIndex = signal(0);
+  /** True once the user has finished the questionnaire (answers kept). */
+  readonly promptCompleted = signal(false);
+
+  // ----- Brand guidelines (optional; steers generation when set) -----
+  /** The active, confirmed brand profile, rehydrated from localStorage. Null → current behavior. */
+  readonly brandProfile = signal<BrandProfile | null>(this.loadBrandProfile());
+  /** The profile currently under review in the panel (extracted, manual, or being edited). */
+  readonly brandDraft = signal<BrandProfile | null>(null);
+  /** True while the review panel is open. */
+  readonly brandReviewOpen = signal(false);
+  /** True while a PDF is being extracted. */
+  readonly brandExtracting = signal(false);
+  /** The selected brand PDF (slot display only). */
+  readonly brandFile = signal<File | null>(null);
+
+  /** The question currently shown, or null when there are none. */
+  readonly promptCurrentQuestion = computed<PromptQuestion | null>(
+    () => this.promptQuestions()[this.promptStepIndex()] ?? null,
+  );
+  /** Total number of questions. */
+  readonly promptStepCount = computed(() => this.promptQuestions().length);
+  /** The chosen option id for the current question, or null if unanswered. */
+  readonly promptCurrentAnswer = computed<string | null>(() => {
+    const question = this.promptCurrentQuestion();
+    return question ? this.promptAnswers()[question.id] ?? null : null;
+  });
+  /** True on the first question. */
+  readonly promptIsFirst = computed(() => this.promptStepIndex() === 0);
+  /** True on the last question. */
+  readonly promptIsLast = computed(
+    () => this.promptStepIndex() === this.promptStepCount() - 1,
+  );
 
   // ----- Derived state (pure) -----
   /** Both workbooks parsed successfully. */
@@ -103,9 +170,41 @@ export class ActivatePlusStore {
   /** Suggested posts generated from the imported Statement Highlights, or null. */
   readonly generatedSuggestions = computed<SuggestedPost[] | null>(() => {
     const highlights = this.statementHighlights();
-    return highlights
-      ? buildStatementSuggestedPosts(highlights, this.companyProfile(), this.benchmarkLabel())
-      : null;
+    if (!highlights) return null;
+    const trust = this.trustIndexWorkbook();
+    const dimensionByStatement = trust ? buildStatementDimensionMap(trust) : null;
+    return buildStatementSuggestedPosts(
+      highlights,
+      this.companyProfile(),
+      this.benchmarkLabel(),
+      dimensionByStatement,
+    );
+  });
+
+  /**
+   * Suggestion id → its parent Trust Index dimension's accent colour. Resolves each
+   * suggestion's source statement to the Focus Area (dimension) it belongs to, then
+   * reuses that dimension's `insight.color` — the exact colour its card renders — so
+   * suggestions stay in sync with the dimension cards. Presentation only; the
+   * suggestion's insightId and prompt generation are untouched.
+   */
+  readonly suggestionAccents = computed<Record<string, string>>(() => {
+    const trust = this.trustIndexWorkbook();
+    const insights = this.displayInsights();
+    const suggestions = this.generatedSuggestions();
+    if (!trust || !insights || !suggestions) return {};
+
+    const dimensionByStatement = buildStatementDimensionMap(trust);
+    const colorById = new Map(insights.map((insight) => [insight.id, insight.color]));
+
+    const accents: Record<string, string> = {};
+    for (const post of suggestions) {
+      const stmtNum = post.statement?.stmtNum;
+      const dimensionId = stmtNum != null ? dimensionByStatement.get(stmtNum) : undefined;
+      const color = dimensionId ? colorById.get(dimensionId) : undefined;
+      if (color) accents[post.id] = color;
+    }
+    return accents;
   });
 
   /** Respondent count from the imported Organization sheet (null in placeholder mode). */
@@ -144,6 +243,182 @@ export class ActivatePlusStore {
   // ----- Commands -----
   select(id: string): void {
     this.selectedId.set(id);
+  }
+
+  /**
+   * Begin the prompt-generation flow: load the static clarifying questions and show
+   * them from the first step. The questions are a fixed, curated set (no AI round-trip),
+   * so this is synchronous; the prompt itself is still generated server-side in
+   * finishPrompt().
+   */
+  startPromptGeneration(): void {
+    this.promptStarted.set(true);
+    this.generatedPrompt.set(null);
+    this.promptAnswers.set({});
+    this.promptStepIndex.set(0);
+    this.promptCompleted.set(false);
+    this.promptQuestions.set(PROMPT_QUESTIONS);
+    this.promptLoading.set(false);
+  }
+
+  /** Record the chosen option for the question currently shown. */
+  answerCurrentQuestion(optionId: string): void {
+    const question = this.promptCurrentQuestion();
+    if (!question) return;
+    this.promptAnswers.update((answers) => ({ ...answers, [question.id]: optionId }));
+  }
+
+  /** Advance to the next question (requires the current one to be answered). */
+  promptNext(): void {
+    if (this.promptIsLast() || !this.promptCurrentAnswer()) return;
+    this.promptStepIndex.update((i) => i + 1);
+  }
+
+  /** Go back to the previous question. */
+  promptBack(): void {
+    if (this.promptIsFirst()) return;
+    this.promptStepIndex.update((i) => i - 1);
+  }
+
+  /**
+   * Finish the questionnaire: send the calculated context + selected suggestion +
+   * answers to the backend, which returns the generation-ready prompt. Only valid
+   * on the final, answered question. Shows loading while the request is in flight;
+   * on success stores the prompt (the panel then shows it in place of the
+   * questionnaire) and marks the flow completed. No AI runs here — the prompt is
+   * composed server-side. Request errors are surfaced by the global interceptor.
+   */
+  finishPrompt(): void {
+    if (!this.promptIsLast() || !this.promptCurrentAnswer() || this.promptLoading()) return;
+
+    this.promptLoading.set(true);
+    this.promptApi.generate(this.buildPromptRequest()).subscribe({
+      next: (response) => {
+        this.generatedPrompt.set(response.prompt);
+        this.promptCompleted.set(true);
+        this.promptLoading.set(false);
+      },
+      error: () => {
+        this.promptLoading.set(false); // toast handled by the global error interceptor
+      },
+    });
+  }
+
+  // ----- Brand guidelines commands -----
+
+  /** A brand PDF was picked (or cleared) in the upload slot. Picking triggers extraction. */
+  onBrandFileChange(file: File | null): void {
+    this.brandFile.set(file);
+    if (file) this.extractBrandProfile(file);
+  }
+
+  /** Upload + extract the brand PDF; on success open the review panel pre-filled. */
+  private extractBrandProfile(file: File): void {
+    this.brandExtracting.set(true);
+    this.brandApi.extract(file).subscribe({
+      next: (profile) => {
+        this.brandDraft.set(profile);
+        this.brandReviewOpen.set(true);
+        this.brandExtracting.set(false);
+      },
+      error: (err: { status?: number }) => {
+        this.brandExtracting.set(false);
+        // 422 → couldn't read the PDF; open manual entry (interceptor already toasted the reason).
+        if (err?.status === 422) {
+          this.brandDraft.set(emptyBrandProfile());
+          this.brandReviewOpen.set(true);
+        }
+      },
+    });
+  }
+
+  /** Open the review panel empty for manual entry. */
+  enterBrandManually(): void {
+    this.brandDraft.set(emptyBrandProfile());
+    this.brandReviewOpen.set(true);
+  }
+
+  /** Re-open the review panel to edit the active profile. */
+  editBrandProfile(): void {
+    this.brandDraft.set(this.brandProfile() ?? emptyBrandProfile());
+    this.brandReviewOpen.set(true);
+  }
+
+  /** Confirm the reviewed profile: make it active + persist. */
+  confirmBrandProfile(profile: BrandProfile): void {
+    this.brandProfile.set(profile);
+    this.persistBrandProfile(profile);
+    this.brandReviewOpen.set(false);
+    this.brandDraft.set(null);
+    this.toast.success(
+      'Brand profile applied',
+      profile.brandName ? `Using ${profile.brandName}.` : 'Brand guidelines will steer generation.',
+    );
+  }
+
+  /** Close the review panel without applying. */
+  cancelBrandReview(): void {
+    this.brandReviewOpen.set(false);
+    this.brandDraft.set(null);
+    this.brandFile.set(null);
+  }
+
+  /** Remove the active brand profile (reverts to default generation). */
+  removeBrandProfile(): void {
+    this.brandProfile.set(null);
+    this.brandFile.set(null);
+    this.clearBrandStorage();
+  }
+
+  private loadBrandProfile(): BrandProfile | null {
+    return typeof localStorage === 'undefined' ? null : readBrandProfile(localStorage);
+  }
+
+  private persistBrandProfile(profile: BrandProfile): void {
+    if (typeof localStorage !== 'undefined') writeBrandProfile(localStorage, profile);
+  }
+
+  private clearBrandStorage(): void {
+    if (typeof localStorage !== 'undefined') clearStoredBrandProfile(localStorage);
+  }
+
+  /**
+   * The compact Activate+ context sent to the backend for prompt generation. Reads
+   * straight from the view model + already-calculated insight/highlights — nothing is
+   * recomputed here.
+   */
+  private buildContext(): ActivatePlusPromptContext {
+    return buildPromptContext(this.vm(), this.benchmarkName(), this.brandProfile());
+  }
+
+  /**
+   * The benchmark cohort name for copy, derived from the display label
+   * (e.g. "UK Best Workplaces Benchmark" → "UK Best Workplaces"). Falls back to
+   * "sector benchmark" when no benchmark has been resolved.
+   */
+  private benchmarkName(): string {
+    const label = this.benchmarkLabel().trim();
+    if (!label) return 'sector benchmark';
+    return label.replace(/\s*benchmark\s*$/i, '').trim() || 'sector benchmark';
+  }
+
+  /** Assemble the prompt-generation request from the shared context + the answers. */
+  private buildPromptRequest(): GeneratePromptRequest {
+    const answers: PromptQuestionAnswer[] = this.promptQuestions().flatMap((question) => {
+      const optionId = this.promptAnswers()[question.id];
+      if (!optionId) return [];
+      const option = question.options.find((o) => o.id === optionId);
+      return [
+        {
+          questionId: question.id,
+          question: question.question,
+          optionId,
+          optionLabel: option?.label ?? optionId,
+        },
+      ];
+    });
+
+    return { context: this.buildContext(), answers };
   }
 
   /**
@@ -229,6 +504,13 @@ export class ActivatePlusStore {
     this.benchmarkWorkbook.set(null);
     this.displayInsights.set(null);
     this.selectedId.set(ACTIVATE_PLUS_SUGGESTIONS[0].id);
+    this.promptStarted.set(false);
+    this.promptLoading.set(false);
+    this.generatedPrompt.set(null);
+    this.promptQuestions.set([]);
+    this.promptAnswers.set({});
+    this.promptStepIndex.set(0);
+    this.promptCompleted.set(false);
   }
 
   private isXlsx(file: File): boolean {

@@ -12,8 +12,6 @@ type ResultsTab = 'dimensions' | 'top' | 'gaps';
 /** The 5 core GPTW dimensions (shown when present; otherwise all insights). */
 const CORE_DIMENSIONS = ['Credibility', 'Respect', 'Fairness', 'Pride', 'Camaraderie'];
 
-/** Accent palette for the suggestion indicators (cycled by order). */
-const SUGGESTION_COLORS = ['#17926a', '#2f6fed', '#f5a524', '#8b5cf6', '#0ea5e9', '#ff1628'];
 
 /**
  * Left-column results panel: a header, a Dimensions / Top statements / Gaps
@@ -30,6 +28,8 @@ const SUGGESTION_COLORS = ['#17926a', '#2f6fed', '#f5a524', '#8b5cf6', '#0ea5e9'
 export class TrustIndexPanel {
   readonly insights = input.required<TrustInsight[]>();
   readonly suggestions = input.required<SuggestedPost[]>();
+  /** Suggestion id → its parent dimension's accent colour (resolved by the page). */
+  readonly suggestionAccents = input<Record<string, string>>({});
   readonly selectedId = input.required<string>();
   /** Statement highlights from imported data (drive the Top statements / Gaps tabs). */
   readonly highlights = input<StatementHighlights | null>(null);
@@ -48,6 +48,7 @@ export class TrustIndexPanel {
     return core.length >= 2 ? core : this.insights();
   });
 
+
   protected isSelected(id: string): boolean {
     return this.selectedId() === id;
   }
@@ -60,8 +61,15 @@ export class TrustIndexPanel {
     this.tab.set(tab);
   }
 
-  /** Cycling indicator colour for a suggestion by its list position. */
-  protected suggestionColor(index: number): string {
-    return SUGGESTION_COLORS[index % SUGGESTION_COLORS.length];
+  /**
+   * Accent colour for a suggestion: the EXACT colour of the parent Trust Index
+   * dimension it was produced from (resolved by the page from the source statement's
+   * Focus Area → `insight.color`). Falls back to the first dimension's colour so a
+   * suggestion is never grey.
+   */
+  protected suggestionColor(post: SuggestedPost): string {
+    return (
+      this.suggestionAccents()[post.id] ?? this.insights()[0]?.color ?? 'var(--accent)'
+    );
   }
 }
