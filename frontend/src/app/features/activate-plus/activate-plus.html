@@ -57,11 +57,12 @@
 
       <!-- Right: the strength insight stays put; the questionnaire stacks below it. -->
       <div class="activate-plus__right">
-        @if (store.bestDimension(); as bestDimension) {
+        @if (store.selectedInsight(); as selectedInsight) {
           <app-strength-insight-panel
             [companyName]="store.vm().company.name"
-            [bestDimension]="bestDimension"
-            [topStatement]="store.bestDimensionTopStatement()"
+            [bestDimension]="selectedInsight"
+            [topStatement]="store.selectedTopStatement()"
+            [isBestDimension]="store.selectedIsBestDimension()"
             [respondentCount]="store.respondentCount()"
             [status]="store.bestStrengthState().status"
             [postCopy]="store.bestStrengthState().result?.postCopy ?? null"

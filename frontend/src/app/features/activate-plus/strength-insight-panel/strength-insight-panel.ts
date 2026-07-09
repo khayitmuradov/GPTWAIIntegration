@@ -36,6 +36,8 @@ export class StrengthInsightPanel {
   readonly topStatement = input<StatementScore | null>(null);
   /** Respondent count from the imported workbook. */
   readonly respondentCount = input<number | null>(null);
+  /** True when the shown dimension is also the top-performing one (label only). */
+  readonly isBestDimension = input<boolean>(true);
 
   /** The AI request state; drives sections 3 and 4. */
   readonly status = input.required<BestStrengthState['status']>();
@@ -49,6 +51,9 @@ export class StrengthInsightPanel {
 
   protected readonly initial = computed(() => (this.companyName().trim()[0] ?? '').toUpperCase());
   protected readonly score = computed(() => `${this.bestDimension().companyScore}%`);
+  protected readonly dimensionLabel = computed(() =>
+    this.isBestDimension() ? 'Top performing dimension' : 'Selected dimension',
+  );
 
   protected readonly isLoading = computed(() => this.status() === 'loading');
   protected readonly isDone = computed(() => this.status() === 'done');

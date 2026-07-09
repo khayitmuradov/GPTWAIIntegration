@@ -222,6 +222,34 @@ export class ActivatePlusStore {
     () => this.bestDimension()?.topStatement ?? null,
   );
 
+  /**
+   * The dimension the right panel describes: the Focus Area owning the currently
+   * selected suggestion. Statement-driven suggestions carry their parent Focus Area
+   * as `dimensionId`; when that is null (or resolves to nothing) we fall back to the
+   * top-performing dimension, so the panel always has something real to show.
+   */
+  readonly selectedInsight = computed<TrustInsight | null>(() => {
+    const { insights, selectedSuggestion } = this.vm();
+    const dimensionId = selectedSuggestion.dimensionId;
+    const match = dimensionId ? insights.find((i) => i.id === dimensionId) : undefined;
+    return match ?? this.bestDimension();
+  });
+
+  /**
+   * The statement the right panel quotes AND the AI writes about — the selected
+   * suggestion's own source statement. Falls back to the best dimension's top
+   * statement for placeholder suggestions, which carry no StatementScore.
+   */
+  readonly selectedTopStatement = computed(
+    () => this.vm().selectedSuggestion.statement ?? this.bestDimensionTopStatement(),
+  );
+
+  /** True when the selected dimension is also the top-performing one (drives the panel label). */
+  readonly selectedIsBestDimension = computed(() => {
+    const selected = this.selectedInsight();
+    return !!selected && selected.id === this.bestDimension()?.id;
+  });
+
   /** User-facing benchmark name for the preview card ('' → hidden in placeholder mode). */
   readonly benchmarkLabel = computed(() => {
     const bench = this.benchmarkWorkbook();
@@ -303,8 +331,11 @@ export class ActivatePlusStore {
   );
 
   // ----- Commands -----
+  /** Select a suggestion. The previous AI commendation described the old statement, so drop it. */
   select(id: string): void {
+    if (this.selectedId() === id) return;
     this.selectedId.set(id);
+    this.resetBestStrength();
   }
 
   /**
@@ -435,15 +466,16 @@ export class ActivatePlusStore {
   // ----- Best Strength commands -----
 
   /**
-   * Ask the backend for a short celebratory post about the strongest statement
-   * (highest client % from the calculated highlights). Nothing is recomputed here —
-   * the statement is read straight from `topStatement`. Errors are surfaced by the
+   * Ask the backend for a short insight about the statement the panel is showing —
+   * the selected suggestion's own statement, not the globally strongest one. Nothing
+   * is recomputed here; the statement is read straight from `selectedTopStatement`,
+   * which is the exact StatementScore rendered in the card. Errors are surfaced by the
    * global interceptor; the panel shows a retry via the error state.
    */
   loadBestStrength(): void {
     if (this.bestStrengthState().status === 'loading') return;
 
-    const statement = this.topStatement();
+    const statement = this.selectedTopStatement();
     if (!statement) return;
 
     this.bestStrengthState.set({ status: 'loading', result: null });
@@ -561,6 +593,7 @@ export class ActivatePlusStore {
       this.trustIndexWorkbook.set(trustIndexWorkbook);
       this.benchmarkWorkbook.set(benchmarkWorkbook);
       this.applyInsights(trustIndexWorkbook, benchmarkWorkbook);
+      this.seedSelectionFromBestDimension();
     } catch (error) {
       this.trustIndexWorkbook.set(null);
       this.benchmarkWorkbook.set(null);
@@ -614,6 +647,22 @@ export class ActivatePlusStore {
 
   private isXlsx(file: File): boolean {
     return file.name.toLowerCase().endsWith('.xlsx');
+  }
+
+  /**
+   * Open the right panel on the top-performing dimension rather than on whichever
+   * suggestion happens to sort first. Called after applyInsights, so displayInsights
+   * (and therefore bestDimension) is already populated. Suggestions are ordered by
+   * client % descending, so the first match is that dimension's strongest statement.
+   * No match (placeholder suggestions, or a dimension with no suggestion of its own)
+   * leaves the existing selection untouched.
+   */
+  private seedSelectionFromBestDimension(): void {
+    const best = this.bestDimension();
+    if (!best) return;
+
+    const match = this.generatedSuggestions()?.find((post) => post.dimensionId === best.id);
+    if (match) this.select(match.id);
   }
 
   /**
